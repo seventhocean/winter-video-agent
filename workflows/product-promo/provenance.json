@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "video-shotcraft",
+    "commit": "e2d8928c57ef84701f9b0119ca4a1c28a62050c1",
+    "original_path": "template/"
+  },
+  "execution": {
+    "entry": "workflows/product-promo/native.py",
+    "native_composition": "AiflPromo",
+    "copy_policy": "Copy src, public, package.json, remotion.config.ts and tsconfig.json into external projects without changing native animations",
+    "source_manifests": "Each project records original file hashes in input/source-provenance.json",
+    "run_manifests": "Each rendered version freezes sources and media in work/runs/<version>/ with run.json"
+  },
+  "maintained_changes": [
+    "Own deterministic project/runtime/render runner; no content or scene decision layer",
+    "Added dependency lock; upstream package.json retained verbatim",
+    "External project paths, shared isolated runtime, non-overwriting render versions and explicit pending review"
+  ],
+  "runtime": {
+    "manifest_origin": "video-shotcraft/template/package.json",
+    "lock_origin": "Generated from the pinned package manifest on 2026-10-12",
+    "remotion": "4.0.484"
+  }
+}

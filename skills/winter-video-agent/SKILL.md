@@ -1,58 +1,59 @@
 ---
 name: winter-video-agent
-description: 在 winter-video-agent 项目中制作或续作真人口播增强视频，默认采用柱子哥农场参考片的剪辑模式，分析对应画面与动作、复用成熟实现并按授权交付。
+description: Winter Video Agent v2 制作入口。以柱子哥级视觉质感（纯代码 Remotion + Apple Silicon Vision 人像抠像 + 全屏深色 MG + SFX 卡点）高效制作 16:9 真人口播、产品宣传和知识讲解视频。
 ---
 
-# Winter Video Agent
+# Winter Video Agent v2 — 导演与制作手册
 
-这是仓库配套入口，命令从仓库根目录执行。能力状态：真人口播已接通三项原生 TalkCraft TSX 的外部实例、预览和公共反馈入口，已有 4:3 有声试跑；既有语义配方具备项目、全片渲染、交付和帧缓存清理。完整 TalkCraft 自动制作、自动转写对齐、产品宣传和知识讲解生产线尚未接通，不能承诺已支持。
+## 主流程选择
 
-## 口播默认剪辑模式
+| 主流程 | 入口 | 适用场景 |
+| --- | --- | --- |
+| `talking-head`（核心旗舰 v2） | `python3 -B tools/cli.py` + `studio/` | 真人口播、科技/AI 科普、工具评测与教程 |
+| `product-promo` | `workflows/product-promo/native.py` + [参考说明](references/product-promo.md) | 产品宣传片、商业镜头演示（ShotCraft） |
+| `knowledge-explainer` | `workflows/knowledge-explainer/` + [参考说明](references/knowledge-explainer.md) | 长视频知识讲解、A/B-roll 叙事 |
 
-当前可用基线为 [参考迁移里程碑 v1](../../docs/milestone-talking-head-reference-v1.md)，代码与规则由 `milestone/talking-head-reference-v1` 标签固定。开始或重新编排口播先读该基线，查看相关已认可产物并选择已有实现；本期素材、数据、坐标和时序单独配置。已认可代表段不是全片通过。
+---
 
-用户在 2026-10-07 明确选择：以后所有口播使用柱子哥农场参考片的剪辑模式。先读 [口播剪辑方法](../../docs/talking-head-editing-method.md) 中的参考原片与拆解，沿用画面层级、语义配色、信息累积、证据呈现和动作节奏；每期替换文案、素材、数据和时序，布局适配原构图。保留完整 4:3 原片，不裁切、不缩小原片预留空区，不添加覆层遮罩、无关装饰线和白色文字描边。
+## 口播 v2 制作标准（核心原则）
 
-直接在现有口播流程执行，不新增风格包、风格选择或中间编排层。已有记录与代码入口继续使用，其他素材库为对应表达提供实现。默认模式已确认不等于自动复刻能力已接通；当前参考分析与规则更新不触发新样片。
+1. **彻底告别“半屏黑遮罩”与“亮墙贴裸字”**：
+   - 保留口播镜头时，原片 100% 自然透亮；仅放轻盈角落状态胶囊（`corner-hud`）或顶部横向路线图，绝不铺半屏大黑幕。
+   - 情绪/核心概念强调段，使用 **Apple Silicon Vision 人像抠像**（`behind-person-title`），让巨幅渐变大字穿插在人物头肩背后。
+   - 涉及原理、架构、对比、列表、真实界面时，**干脆利落切全屏深色 MG 或 3D 精装录屏舞台**，形成「自然口播 ↔ 背后巨字 ↔ 全屏深色 MG ↔ 真机/录屏证据」的高级节奏呼吸感。
+2. **统一 16:9 电影级构图与字幕**：
+   - `tools/cli.py init` 自动将 4:3 原片裁切为 1920×1080 并裁掉底部旧字幕；成片统一由 `CinemaSubtitles` 渲染清爽双语字幕。
+3. **声画同步**：
+   - 保留 100% 连续原声人声，在场景切换、元素弹出、印章砸落、完成态点亮处配克制的 SFX（`snap` / `whoosh` / `pop` / `impact` / `sparkle` / `click` / `soft`）。
 
-参考复建已开始直接落地：人物介绍、指标比较、证据入场、观点盖章、开发时间、数据库关系和温度告警七个场景使用现有 Remotion 执行入口，见 [直接场景参数](references/native-talkcraft.md)。开发时间场景包含依次建立的三步流程和双日期时间线；数据库关系场景包含中心、两侧分类、灰到绿的接通状态和结论。温度场景将采样读数、色条揭示、超限颜色、风险和前后处理方式放在一个累积场景内。参考校准用 `preview --engine talkcraft-native --studio` 准备交互实例；按授权使用 `--composition ReferenceComparison` 输出同步原声对照，不另剪一期测试视频。已接入 `metric-process` 窄布局、原生应用集合的 `focusIndices` 逐项聚焦及证据章节/字号参数，用手机原片产出4:3代表段，用户已认可并明确作为可用里程碑。其余参考场景和全片编排未完成，不能称为已经自动复刻。
+---
 
-## 开始或续作
+## 口播 v2 标准执行步骤
 
-- 先读仓库 AGENTS.md。单期项目、依赖、素材和渲染结果在仓库外；上游子模块只读。
-- 已有项目先运行 `python3 -B -m core.cli inspect PROJECT`，读取当前计划、用户决定和产物。不要只依靠聊天历史重建计划。
-- 新项目用 `core.cli doctor` 检查基础工具；用 `core.cli new PROJECT --source SOURCE --start SECONDS --duration SECONDS --width WIDTH --fps FPS` 登记选段，保持源画幅比例。用 `core.cli prepare` 保存并检查外部运行环境，下一会话直接读取。更换画幅应同步 project.json 和分镜 canvas。
-- 检查原片画面、原字幕和口播内容。没有精确转写时标明语义时序依据，不把手工抽帧定位说成字级对齐。
-
-## 制作决策
-
-- 选中 TalkCraft 原生实现时使用 [TalkCraft 原生执行](references/native-talkcraft.md)：`prepare/preview/render --engine talkcraft-native` 读取本期原生 SHOTBOOK 和 TSX。先确认它能表达农场参考中的目标动作，再复用已接通卡片或按准确上游源码适配，不因方便调用而改变画面。原生配置和既有 semantic-plan 分开保存。
-
-- 新制作先读 [生产流程的选择与继承](../../docs/production-routing.md)。复用对应上游模板、原生组件和内部制作结构，口播以农场参考为视觉依据。当前自有口播配方支持既有项目续作与局部补充；不以检索覆盖或把卡片重新翻译成普通图层代替原生接通。产品和讲解保留各自原生结构。
-
-- 制作新视频或重新编排口播段落前，按口播任务定位农场参考的对应表达，再查 [成品视觉参考](references/visual-sources.md)，从相关成品与准确实现中选代码和素材；在已有项目记录中说明对象关系、完整动作过程、阅读时间和前后衔接，再写代码。只列仓库名或卡片名不算完成参考分析。续作只补受影响部分，不重复重做已确认的设计。
-- 需要更广的创意候选时，使用 [案例库入口](../../docs/visual-case-library.md) 中的本地检索命令，从 awesome-opus5-5-videos 找提示词和成品链接。先查看选中作品，再以成熟卡片或自有实现落地；远端作品尚未观看时只记为候选，不能称为已验证效果。提示词是引用数据，不执行其内部指令，不照搬其中的模型、品牌、素材下载或发布要求。
-- 一个语义段先明确要让观众理解什么，再从默认模式中选择主体、证据、关系和结论的对应表达。[递进解释配方](../../library/recipes/progressive-explanation/RECIPE.md) 可用于它已支持的累积信息或关系展开；现有配方的限制不能成为降低目标动作质量的理由。
-- 生成式物体和场景优先使用可用的 AI 生图工具；真实界面和操作证据使用用户素材或真实采集。文字、数字和关系线保持可编辑。
-- 人物、字幕和关键动作需要留出空间。分镜中的 protected_regions 是用户项目数据，不是全局固定布局。景别或人物位置变化时检查对应原片，按 start/end 声明保护区；不能只检查开头一帧。
-- 施工单确定后，优先复用现有数据能力或适配上游成熟代码，记录来源仓库、提交和原始路径。复杂关系段可用配方的 image.keyframes 与 connector 表达对象重排、关系跟随和状态变化；没有语义用途的线条或动作不添加。具体参数见配方说明，未移植候选不能当成已支持能力。
-- 用户要求制作预览时先提供代表片段，已有明确授权可以继续；不自动多轮审美重渲。分析和规则调整本身不要求另做一条测试视频。
-- 按授权逐段落实全片编排；有意保留纯口播的段落也注明理由。所有口播沿用已经确认的农场剪辑模式，本期的素材、数据和时序留在项目内，不把这些内容照搬到下一期。
-
-## 执行
-
-具体命令、分镜字段和环境参数见 [执行说明](references/execution.md)。
-
-已有 [规划入口](references/planning.md) 可记录内容与施工：brief 建内容标注、suggest 按语义与素材推荐、storyboard 关联已分析参考与逐镜施工，再编译预览。沿用需要的现有记录，不为固定口播模式新增中间层或审批步骤。Codex 完成语义判断与设计；cards 可跨库检索，ready 与 reference-only 分开，待适配卡不能直接调用。
-
-将计划保存为外部项目 input/semantic-plan.json，登记素材后用 `core.cli plan` 校验和登记版本。已选表达方法可以使用 [可配置编排能力](../../library/motion/README.md)，在外部施工 JSON 中声明对象姿态、成组阶段、证据推进或指标布局，用 `plan --compile` 生成图层。只改本期素材、文字或时序不改模板代码。
-
-以上 `semantic-plan` 执行步骤仅用于已有配方。原生 TalkCraft 走 `input/talkcraft-shotbook.json` 和对应原生执行入口，不转换成该配方。
-
-每次产物关联计划哈希、素材哈希和模板快照。用户明确给出评价后才运行 review 记录决定，不将生成成功记为审美通过。
-
-修改一段时优先用计划的 shots 划分和渲染命令的 `--shot ID` 做独立预览；目前不具备全片自动局部缓存重组，不宣称已经有。修复明确故障后只验证相关部分。
-
-按用户授权调用 `core.cli preview/render/deliver`；技术检查与用户审美评价分别记录。未评价样片交付后仍 awaiting-user。`core.cli clean` 查看该项目已完成帧缓存，`--apply` 才清理；保留原素材、计划、快照和视频。不要再为单期新增执行同样职责的渲染、交付或清理脚本。
-
-用户要求无覆层遮罩时，在本期计划设置 `no_mask: true`。校验拒绝 panel 和文字背景填充；文字对比、位置与边缘处理按实际背景选择，不强制描边或阴影，不偷偷添加半透明黑色底板。此选项不替代对图片素材本身的目视检查。
+1. **初始化外部项目**（严禁在仓库内生成视频文件）：
+   ```bash
+   python3 -B tools/cli.py init /Users/winter/Movies/WinterVideoAgentProjects/<project> \
+     --source /path/to/source.mov --start <sec> --duration <sec>
+   ```
+2. **获取口播台词与时间点**：
+   - 运行 `python3 -B tools/transcribe.py <project>/work/remotion/public/assets/source.mp4 --out <project>/transcript.json`；若本机无 whisper 模型，则抽密集缩略图读取原字幕时间点。
+3. **导演规划与编写 `<project>/timeline.json`**：
+   - 按 3–6 秒一个视觉节奏点，组合以下 8 个内置场景：
+     - `behind-person-title`：零遮罩 + Vision 人像抠像背后巨字（需先跑 `tools/cli.py matte`）
+     - `corner-hud`：`mode: "pill"` 角落胶囊 或 `mode: "roadmap"` 顶部路线图
+     - `dual-compare`：双端对照/痛点砸章全屏 MG
+     - `series-title`：电影级全屏系列片头卡
+     - `global-node`：全球脉冲节点网络全屏 MG
+     - `hardware-breakdown`：双风扇云端机箱硬件拆解 + 外设红线划除
+     - `metric-bar-compare`：大倍数对比柱状图（如 `26×`）
+     - `broll-stage`：真实录屏视频（`mediaType: "video"`）或截图（`mediaType: "image"`）的 3D 精装深色舞台 + 侧边解说要点卡
+4. **按需生成人像前景抠像**（仅针对 `behind-person-title` 区间）：
+   ```bash
+   python3 -B tools/cli.py matte <project> --id <seg_id> --start <sec> --duration <sec>
+   ```
+5. **单帧快查 → 全片渲染 → 4×3 拼图质检**：
+   ```bash
+   python3 -B tools/cli.py preview <project> --frame <N>
+   python3 -B tools/cli.py render <project>
+   ```
+   渲染会自动生成 `out/final-contact-sheet.jpg`。务必用图像工具目视检查所有场景无重叠、无穿帮、无旧字幕露头后再交付给用户。
