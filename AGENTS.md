@@ -30,7 +30,6 @@
 - `tools/`：确定性工具箱（`cli.py`、`matte.swift` Apple Silicon Vision 人像抠像、`transcribe.py`）。
 - `workflows/`：`product-promo/` 与 `knowledge-explainer/` 独立流程入口。
 - `skills/winter-video-agent/`：Agent 制作指南与各流程参考。
-- `docs/archive/`：v1 历史归档文档（完整 v1 代码保存在 `archive/v1-legacy` 分支与 `milestone/talking-head-reference-v1` 标签）。
 
 ## 验证与提交
 

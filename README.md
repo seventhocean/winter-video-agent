@@ -38,4 +38,4 @@ python3 -B tools/cli.py render /Users/winter/Movies/WinterVideoAgentProjects/my-
 
 ## 上游只读子模块
 
-仓库包含 5 个固定版本的只读参考子模块（登记在 `library/sources.json`）：`video-talkcraft`、`video-shotcraft`、`anything2explainer`、`threeui`、`awesome-opus5-5-videos`。v1 历史代码保存在 `archive/v1-legacy` 分支与 `milestone/talking-head-reference-v1` 标签。
+仓库包含 5 个固定版本的只读参考子模块（登记在 `library/sources.json`）：`video-talkcraft`、`video-shotcraft`、`anything2explainer`、`threeui`、`awesome-opus5-5-videos`。
