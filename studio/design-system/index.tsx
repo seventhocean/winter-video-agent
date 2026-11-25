@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 
 export const FONT_SANS =
   "'PingFang SC', 'SF Pro Display', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif";
@@ -24,6 +24,29 @@ export function resolveAccent(name?: string): string {
   if (name in COLORS) return COLORS[name as AccentName];
   return name;
 }
+
+/** Deterministic PRNG (mulberry32) so every seek(frame) renders identically */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const AMBIENT_PARTICLES = (() => {
+  const rng = mulberry32(20261126);
+  return Array.from({ length: 24 }, () => ({
+    x: rng() * 1920,
+    y: rng() * 880, // strictly above bottom 170px subtitle safe zone
+    r: 1.4 + rng() * 2.4,
+    speedY: 0.35 + rng() * 0.75,
+    phase: rng() * Math.PI * 2,
+  }));
+})();
 
 export const DarkStudioBg: React.FC<{
   accent?: string;
@@ -73,6 +96,30 @@ export const DarkStudioBg: React.FC<{
           filter: 'blur(30px)',
         }}
       />
+      {/* Ambient floating light specks (continuous secondary motion, strictly above y=900) */}
+      <svg
+        width="1920"
+        height="900"
+        viewBox="0 0 1920 900"
+        style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}
+      >
+        {AMBIENT_PARTICLES.map((p, idx) => {
+          const py = ((p.y - frame * p.speedY) % 880 + 880) % 880;
+          const px = p.x + Math.sin(frame * 0.03 + p.phase) * 14;
+          const op = 0.14 + 0.22 * (0.5 + 0.5 * Math.sin(frame * 0.08 + p.phase));
+          return (
+            <circle
+              key={idx}
+              cx={px}
+              cy={py}
+              r={p.r}
+              fill={idx % 3 === 0 ? c1 : '#FFFFFF'}
+              fillOpacity={op}
+            />
+          );
+        })}
+      </svg>
+
       <div
         style={{
           position: 'absolute',
@@ -111,6 +158,90 @@ export const DarkStudioBg: React.FC<{
       />
     </AbsoluteFill>
   );
+};
+
+export type TransitionStyle = 'none' | 'fade' | 'scan-sweep' | 'slide-push' | 'zoom-blur';
+
+export const SceneTransition: React.FC<{
+  styleType?: TransitionStyle;
+  accent?: string;
+  children: React.ReactNode;
+}> = ({ styleType = 'fade', accent = COLORS.cyan, children }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const c = resolveAccent(accent);
+
+  if (styleType === 'none') {
+    return <AbsoluteFill>{children}</AbsoluteFill>;
+  }
+
+  const inDur = 11;
+  const outDur = 10;
+  const inP = interpolate(frame, [0, inDur], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
+  });
+  const outP = interpolate(frame, [durationInFrames - outDur, durationInFrames], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.in(Easing.cubic),
+  });
+
+  if (styleType === 'slide-push') {
+    const tx = interpolate(inP, [0, 1], [120, 0]) - interpolate(outP, [0, 1], [0, 90]);
+    return (
+      <AbsoluteFill style={{ opacity: inP * (1 - outP), transform: `translateX(${tx}px)` }}>
+        {children}
+      </AbsoluteFill>
+    );
+  }
+
+  if (styleType === 'zoom-blur') {
+    const scale = interpolate(inP, [0, 1], [1.06, 1.0]) + outP * 0.04;
+    const blur = (1 - inP) * 10 + outP * 8;
+    return (
+      <AbsoluteFill
+        style={{
+          opacity: inP * (1 - outP),
+          transform: `scale(${scale})`,
+          filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none',
+        }}
+      >
+        {children}
+      </AbsoluteFill>
+    );
+  }
+
+  if (styleType === 'scan-sweep') {
+    const sweepY = interpolate(frame, [0, 16], [-10, 110], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+      easing: Easing.inOut(Easing.cubic),
+    });
+    return (
+      <AbsoluteFill style={{ opacity: inP * (1 - outP) }}>
+        {children}
+        {frame < 16 && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: `${sweepY}%`,
+              height: 4,
+              background: `linear-gradient(90deg, transparent, ${c}, #FFFFFF, ${c}, transparent)`,
+              boxShadow: `0 0 28px ${c}, 0 0 10px #FFFFFF`,
+              pointerEvents: 'none',
+              zIndex: 45,
+            }}
+          />
+        )}
+      </AbsoluteFill>
+    );
+  }
+
+  return <AbsoluteFill style={{ opacity: inP * (1 - outP) }}>{children}</AbsoluteFill>;
 };
 
 export const GlassCard: React.FC<{
@@ -220,24 +351,71 @@ export interface SubtitleCue {
   en?: string;
 }
 
-export const CinemaSubtitles: React.FC<{ cues: SubtitleCue[] }> = ({ cues }) => {
-  const frame = useCurrentFrame();
-  const active = cues.find((c) => frame >= c.from && frame < c.to);
-  if (!active) return null;
+export interface SubtitleHighlight {
+  word: string;
+  color: string;
+}
 
-  const fadeIn = interpolate(frame, [active.from, active.from + 4], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
+function renderHighlightedText(text: string, highlights: SubtitleHighlight[]): React.ReactNode {
+  if (!highlights.length) return text;
+  const sorted = [...highlights].sort((a, b) => b.word.length - a.word.length);
+  const pattern = sorted.map((h) => h.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  if (!pattern) return text;
+  const re = new RegExp(`(${pattern})`, 'g');
+  const parts = text.split(re);
+  return parts.map((part, idx) => {
+    const match = sorted.find((h) => h.word === part);
+    if (!match) return <React.Fragment key={idx}>{part}</React.Fragment>;
+    const c = resolveAccent(match.color);
+    return (
+      <span
+        key={idx}
+        style={{
+          color: c,
+          textShadow: `0 0 18px ${c}66, 0 2px 10px rgba(0,0,0,0.9)`,
+        }}
+      >
+        {part}
+      </span>
+    );
   });
-  const fadeOut = interpolate(frame, [active.to - 3, active.to], [1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+}
+
+export const CinemaSubtitles: React.FC<{
+  cues: SubtitleCue[];
+  highlights?: SubtitleHighlight[];
+}> = ({ cues, highlights = [] }) => {
+  const frame = useCurrentFrame();
+  const activeIdx = cues.findIndex((c) => frame >= c.from && frame < c.to);
+  if (activeIdx === -1) return null;
+
+  const active = cues[activeIdx];
+  const prev = activeIdx > 0 ? cues[activeIdx - 1] : null;
+  const contiguousFromPrev = prev !== null && active.from - prev.to <= 2;
+
+  // Avoid subtitle blink when two cues are back-to-back
+  const fadeIn = contiguousFromPrev
+    ? 1
+    : interpolate(frame, [active.from, active.from + 4], [0, 1], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+  const next = activeIdx < cues.length - 1 ? cues[activeIdx + 1] : null;
+  const contiguousToNext = next !== null && next.from - active.to <= 2;
+  const fadeOut = contiguousToNext
+    ? 1
+    : interpolate(frame, [active.to - 3, active.to], [1, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+
   const opacity = Math.min(fadeIn, fadeOut);
-  const y = interpolate(frame, [active.from, active.from + 5], [5, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const y = contiguousFromPrev
+    ? 0
+    : interpolate(frame, [active.from, active.from + 5], [5, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
 
   return (
     <div
@@ -259,24 +437,24 @@ export const CinemaSubtitles: React.FC<{ cues: SubtitleCue[] }> = ({ cues }) => 
       <div
         style={{
           fontFamily: FONT_SANS,
-          fontSize: 34,
+          fontSize: 38,
           fontWeight: 700,
           color: '#FFFFFF',
           letterSpacing: '0.03em',
           textShadow: '0 2px 14px rgba(0,0,0,0.92), 0 0 4px rgba(0,0,0,0.85)',
-          padding: '5px 20px',
-          borderRadius: 10,
-          background: 'rgba(8, 10, 15, 0.56)',
+          padding: '6px 22px',
+          borderRadius: 12,
+          background: 'rgba(8, 10, 15, 0.58)',
           backdropFilter: 'blur(10px)',
         }}
       >
-        {active.zh}
+        {renderHighlightedText(active.zh, highlights)}
       </div>
       {active.en && (
         <div
           style={{
             fontFamily: FONT_SANS,
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: 500,
             color: 'rgba(226, 232, 240, 0.85)',
             letterSpacing: '0.02em',

@@ -9,7 +9,14 @@ import {
   useCurrentFrame,
 } from 'remotion';
 import { SFX_FILES, SfxPreset } from '../audio/sfx';
-import { CinemaSubtitles, COLORS, SubtitleCue } from '../design-system';
+import {
+  CinemaSubtitles,
+  COLORS,
+  SceneTransition,
+  SubtitleCue,
+  SubtitleHighlight,
+  TransitionStyle,
+} from '../design-system';
 import { BehindPersonTitle } from '../scenes/BehindPersonTitle';
 import { BrollStage } from '../scenes/BrollStage';
 import { CornerHud } from '../scenes/CornerHud';
@@ -18,6 +25,9 @@ import { GlobalNetworkNode } from '../scenes/GlobalNetworkNode';
 import { HardwareBreakdown } from '../scenes/HardwareBreakdown';
 import { MetricBarCompare } from '../scenes/MetricBarCompare';
 import { SeriesTitleCard } from '../scenes/SeriesTitleCard';
+import { SpeakerOverlay } from '../scenes/SpeakerOverlay';
+import { TableSpotlight } from '../scenes/TableSpotlight';
+import { TimelineFlow } from '../scenes/TimelineFlow';
 
 export interface TimelineSegment {
   type:
@@ -28,9 +38,13 @@ export interface TimelineSegment {
     | 'global-node'
     | 'hardware-breakdown'
     | 'metric-bar-compare'
-    | 'broll-stage';
+    | 'broll-stage'
+    | 'speaker-overlay'
+    | 'table-spotlight'
+    | 'timeline-flow';
   from: number;
   duration: number;
+  transition?: TransitionStyle;
   props: Record<string, any>;
 }
 
@@ -40,18 +54,28 @@ export interface TimelineSfx {
   volume?: number;
 }
 
+export interface TimelineBgm {
+  src: string;
+  volume?: number;
+  duckVolume?: number;
+  fadeInFrames?: number;
+  fadeOutFrames?: number;
+}
+
 export interface TimelineConfig {
   fps: number;
   width: number;
   height: number;
   durationInFrames: number;
   sourceVideo: string;
+  bgm?: TimelineBgm | null;
+  subtitleHighlights?: SubtitleHighlight[];
   segments: TimelineSegment[];
   subtitles: SubtitleCue[];
   sfx: TimelineSfx[];
 }
 
-function renderSegment(seg: TimelineSegment): React.ReactNode {
+function renderSegment(seg: TimelineSegment, sourceVideo: string): React.ReactNode {
   switch (seg.type) {
     case 'behind-person-title':
       return <BehindPersonTitle {...(seg.props as any)} />;
@@ -69,6 +93,18 @@ function renderSegment(seg: TimelineSegment): React.ReactNode {
       return <MetricBarCompare {...(seg.props as any)} />;
     case 'broll-stage':
       return <BrollStage {...(seg.props as any)} />;
+    case 'speaker-overlay':
+      return (
+        <SpeakerOverlay
+          sourceVideo={sourceVideo}
+          startFromFrame={seg.from}
+          {...(seg.props as any)}
+        />
+      );
+    case 'table-spotlight':
+      return <TableSpotlight {...(seg.props as any)} />;
+    case 'timeline-flow':
+      return <TimelineFlow {...(seg.props as any)} />;
     default:
       return null;
   }
@@ -81,10 +117,38 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
     extrapolateRight: 'clamp',
   });
 
+  const bgm = timeline.bgm;
+  const totalFrames = Math.max(1, timeline.durationInFrames || 300);
+
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
       {/* Continuous Master Audio */}
       <Audio src={staticFile(timeline.sourceVideo)} volume={1.0} />
+
+      {/* Optional Real BGM Track with Auto-Loop, Fade In/Out, and Voice Ducking */}
+      {bgm?.src && (
+        <Audio
+          src={staticFile(bgm.src)}
+          loop
+          volume={(f) => {
+            const baseVol = bgm.volume ?? 0.11;
+            const duckVol = bgm.duckVolume ?? baseVol;
+            const fadeIn = interpolate(f, [0, bgm.fadeInFrames ?? 24], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            });
+            const fadeOut = interpolate(
+              f,
+              [totalFrames - (bgm.fadeOutFrames ?? 36), totalFrames],
+              [1, 0],
+              { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+            );
+            const hasSpeech = timeline.subtitles.some((s) => f >= s.from && f < s.to);
+            const target = hasSpeech ? duckVol : Math.min(0.22, baseVol * 1.45);
+            return target * fadeIn * fadeOut;
+          }}
+        />
+      )}
 
       {/* Clean Talking Head Base Layer (ZERO half-screen dark mask!) */}
       <AbsoluteFill style={{ overflow: 'hidden' }}>
@@ -100,15 +164,29 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
         />
       </AbsoluteFill>
 
-      {/* Visual Segments */}
-      {timeline.segments.map((seg, idx) => (
-        <Sequence key={`${seg.type}-${idx}`} from={seg.from} durationInFrames={seg.duration}>
-          {renderSegment(seg)}
-        </Sequence>
-      ))}
+      {/* Visual Segments (with optional transition wrappers) */}
+      {timeline.segments.map((seg, idx) => {
+        const content = renderSegment(seg, timeline.sourceVideo);
+        const wrapped =
+          seg.transition && seg.transition !== 'none' ? (
+            <SceneTransition styleType={seg.transition} accent={seg.props?.accent}>
+              {content}
+            </SceneTransition>
+          ) : (
+            content
+          );
+        return (
+          <Sequence key={`${seg.type}-${idx}`} from={seg.from} durationInFrames={seg.duration}>
+            {wrapped}
+          </Sequence>
+        );
+      })}
 
-      {/* Clean Cinema Subtitles */}
-      <CinemaSubtitles cues={timeline.subtitles} />
+      {/* Clean Cinema Subtitles with Global A/B Keyword Highlights */}
+      <CinemaSubtitles
+        cues={timeline.subtitles}
+        highlights={timeline.subtitleHighlights || []}
+      />
 
       {/* Crisp SFX Track */}
       {timeline.sfx.map((cue, idx) => {

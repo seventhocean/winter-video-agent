@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Winter Video Agent v2 — streamlined CLI for external talking-head projects."""
+"""Winter Video Agent v2.1 — streamlined CLI for external talking-head projects."""
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -12,6 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = REPO_ROOT / "studio"
 SFX_SOURCE_DIR = REPO_ROOT / "video-shotcraft" / "template" / "public" / "audio"
+BGM_SOURCE_DIR = REPO_ROOT / "video-shotcraft" / "assets" / "audio" / "bgm"
 SHARED_NODE_MODULES = Path.home() / "Library" / "Caches" / "WinterVideoAgent" / "talkcraft-9141036" / "node_modules"
 
 STANDARD_SFX = [
@@ -25,6 +25,14 @@ STANDARD_SFX = [
     "impact-cine.mp3",
     "keyboard.mp3",
 ]
+
+BGM_PRESETS = {
+    "tech-house": "bgm-tech-house.mp3",
+    "cat-walk": "cat-walk.mp3",
+    "house-vibez": "house-vibez.mp3",
+    "hiphop": "tonight-hiphop.mp3",
+    "nba": "g-eazy-nba-type.mp3",
+}
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
@@ -58,8 +66,8 @@ def ensure_remotion_workspace(project_dir: Path) -> Path:
     (work / "src").mkdir(parents=True, exist_ok=True)
     (work / "public" / "assets").mkdir(parents=True, exist_ok=True)
     (work / "public" / "sfx").mkdir(parents=True, exist_ok=True)
+    (work / "public" / "bgm").mkdir(parents=True, exist_ok=True)
 
-    # Link shared node_modules cache
     nm = work / "node_modules"
     if not nm.exists() and not nm.is_symlink():
         if not SHARED_NODE_MODULES.exists():
@@ -69,7 +77,6 @@ def ensure_remotion_workspace(project_dir: Path) -> Path:
             )
         nm.symlink_to(SHARED_NODE_MODULES)
 
-    # Sync studio source files into work/remotion/src/
     src_dir = work / "src"
     for item in ("design-system", "scenes", "audio", "runner"):
         dst = src_dir / item
@@ -81,12 +88,10 @@ def ensure_remotion_workspace(project_dir: Path) -> Path:
     shutil.copy2(STUDIO_DIR / "package.json", work / "package.json")
     shutil.copy2(STUDIO_DIR / "tsconfig.json", work / "tsconfig.json")
 
-    # Sync project timeline.json into src/timeline.json so Remotion bundles it cleanly
     timeline_src = project_dir / "timeline.json"
     if timeline_src.exists():
         shutil.copy2(timeline_src, src_dir / "timeline.json")
 
-    # Sync optional project-local custom scenes if present
     custom_scenes = project_dir / "custom_scenes"
     custom_dst = src_dir / "custom_scenes"
     if custom_dst.exists():
@@ -94,7 +99,6 @@ def ensure_remotion_workspace(project_dir: Path) -> Path:
     if custom_scenes.exists():
         shutil.copytree(custom_scenes, custom_dst)
 
-    # Sync standard SFX from read-only upstream
     sfx_dst = work / "public" / "sfx"
     for name in STANDARD_SFX:
         src = SFX_SOURCE_DIR / name
@@ -103,6 +107,20 @@ def ensure_remotion_workspace(project_dir: Path) -> Path:
             shutil.copy2(src, dst)
 
     return work
+
+
+def resolve_bgm(bgm_arg: str, work: Path) -> str | None:
+    if not bgm_arg:
+        return None
+    if bgm_arg in BGM_PRESETS:
+        src = BGM_SOURCE_DIR / BGM_PRESETS[bgm_arg]
+    else:
+        src = Path(bgm_arg).expanduser().resolve()
+    if not src.exists():
+        raise FileNotFoundError(f"BGM file not found: {src}")
+    dst = work / "public" / "bgm" / src.name
+    shutil.copy2(src, dst)
+    return f"bgm/{src.name}"
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -122,14 +140,27 @@ def cmd_init(args: argparse.Namespace) -> int:
     w, h = meta["width"], meta["height"]
     aspect = w / h
 
-    # Build clean 16:9 1920x1080 crop filter
+    vf_parts: list[str] = []
     if aspect < 1.7:
         crop_h = int(round(w * 9 / 16))
         crop_h -= crop_h % 2
         crop_y = args.crop_y if args.crop_y is not None else max(0, int((h - crop_h) * 0.30))
-        vf = f"crop={w}:{crop_h}:0:{crop_y},scale=1920:1080"
-    else:
-        vf = "scale=1920:1080"
+        vf_parts.append(f"crop={w}:{crop_h}:0:{crop_y}")
+    vf_parts.append("scale=1920:1080")
+
+    color_info = None
+    if args.color_ref:
+        sys.path.insert(0, str(REPO_ROOT / "tools"))
+        from color_match import compute_color_filter
+
+        color_info = compute_color_filter(
+            source,
+            Path(args.color_ref).expanduser().resolve(),
+            strength=args.color_strength,
+        )
+        vf_parts.append(color_info["vf"])
+
+    vf = ",".join(vf_parts)
 
     clip_out = work / "public" / "assets" / "source.mp4"
     ff_cmd = ["ffmpeg", "-y", "-v", "error", "-ss", str(args.start)]
@@ -145,11 +176,13 @@ def cmd_init(args: argparse.Namespace) -> int:
     ]
     run(ff_cmd)
 
+    bgm_rel = resolve_bgm(args.bgm, work) if args.bgm else None
+
     clip_meta = probe_video(clip_out)
     duration_frames = int(round(clip_meta["duration"] * 30))
 
     project_json = {
-        "schema_version": 2,
+        "schema_version": 2.1,
         "workflow": "talking-head-v2",
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "source": {
@@ -157,6 +190,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "start": args.start,
             "duration": clip_meta["duration"],
             "vf": vf,
+            "color_match": color_info["params"] if color_info else None,
         },
         "video": {
             "width": 1920,
@@ -164,6 +198,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "fps": 30,
             "durationInFrames": duration_frames,
         },
+        "bgm": bgm_rel,
         "mattes": {},
     }
     (project_dir / "project.json").write_text(
@@ -178,6 +213,8 @@ def cmd_init(args: argparse.Namespace) -> int:
             "height": 1080,
             "durationInFrames": duration_frames,
             "sourceVideo": "assets/source.mp4",
+            "bgm": {"src": bgm_rel, "volume": 0.11, "fadeInFrames": 24, "fadeOutFrames": 36} if bgm_rel else None,
+            "subtitleHighlights": [],
             "segments": [],
             "subtitles": [],
             "sfx": [],
@@ -186,8 +223,25 @@ def cmd_init(args: argparse.Namespace) -> int:
             json.dumps(starter, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    print(f"Initialized v2 project: {project_dir}")
+    print(f"Initialized v2.1 project: {project_dir}")
     print(f"Prepared 16:9 clip: {clip_out} ({clip_meta['duration']:.2f}s, {duration_frames} frames)")
+    if color_info:
+        print(f"Applied reference color match: {color_info['params']}")
+    if bgm_rel:
+        print(f"Attached BGM: {bgm_rel}")
+    return 0
+
+
+def cmd_roughcut(args: argparse.Namespace) -> int:
+    out = Path(args.out).expanduser().resolve()
+    cmd = [
+        sys.executable, "-B", str(REPO_ROOT / "tools" / "roughcut.py"),
+        str(Path(args.input).expanduser().resolve()),
+        "--out", str(out),
+        "--noise-db", str(args.noise_db),
+        "--min-silence", str(args.min_silence),
+    ]
+    run(cmd)
     return 0
 
 
@@ -216,10 +270,13 @@ def cmd_matte(args: argparse.Namespace) -> int:
 
     run(["swift", str(REPO_ROOT / "tools" / "matte.swift"), str(seg_mp4), str(mask_mp4)])
 
+    scale_h = args.scale
+    scale_w = int(round(scale_h * 16 / 9))
+    scale_w -= scale_w % 2
     run([
         "ffmpeg", "-y", "-v", "error",
         "-i", str(seg_mp4), "-i", str(mask_mp4),
-        "-filter_complex", "[1:v]format=gray[m];[0:v][m]alphamerge,scale=1280:720",
+        "-filter_complex", f"[1:v]format=gray[m];[0:v][m]alphamerge,scale={scale_w}:{scale_h}",
         "-start_number", "0",
         str(matte_dir / "frame_%04d.png"),
     ])
@@ -238,7 +295,7 @@ def cmd_matte(args: argparse.Namespace) -> int:
         }
         proj_path.write_text(json.dumps(proj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    print(f"Generated alpha person matte '{args.id}': {frame_count} PNG frames in {matte_dir}")
+    print(f"Generated alpha person matte '{args.id}': {frame_count} PNG frames ({scale_w}x{scale_h}) in {matte_dir}")
     return 0
 
 
@@ -275,7 +332,7 @@ def cmd_render(args: argparse.Namespace) -> int:
         cwd=work,
     )
 
-    # Auto-generate 4x3 contact sheet for fast visual QA
+    # Auto-generate 4x3 contact sheet + mobile 480w readability check
     meta = probe_video(out)
     total_frames = max(12, int(round(meta["duration"] * meta["fps"])))
     step = max(1, total_frames // 12)
@@ -287,8 +344,18 @@ def cmd_render(args: argparse.Namespace) -> int:
         "-fps_mode", "vfr", "-frames:v", "1",
         str(sheet),
     ])
+
+    mobile_check = out.with_name(f"{out.stem}-mobile-480w.jpg")
+    run([
+        "ffmpeg", "-y", "-v", "error", "-i", str(out),
+        "-vf", f"select='eq(n,{total_frames // 4})+eq(n,{total_frames // 2})+eq(n,{3 * total_frames // 4})',scale=480:-1,tile=3x1",
+        "-fps_mode", "vfr", "-frames:v", "1",
+        str(mobile_check),
+    ])
+
     print(f"Rendered video: {out} ({meta['duration']:.2f}s)")
     print(f"QA contact sheet: {sheet}")
+    print(f"Mobile 480w readability check: {mobile_check}")
     return 0
 
 
@@ -299,6 +366,8 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     summary = {
         "project": str(project_dir),
         "video": proj.get("video"),
+        "bgm": proj.get("bgm"),
+        "color_match": proj.get("source", {}).get("color_match"),
         "mattes": proj.get("mattes", {}),
         "segments": len(tl.get("segments", [])),
         "subtitles": len(tl.get("subtitles", [])),
@@ -310,7 +379,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Winter Video Agent v2 CLI")
+    parser = argparse.ArgumentParser(description="Winter Video Agent v2.1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Initialize external project and prepare 16:9 clip")
@@ -319,13 +388,28 @@ def main() -> int:
     p_init.add_argument("--start", type=float, default=0.0, help="Start time in seconds")
     p_init.add_argument("--duration", type=float, default=None, help="Duration in seconds")
     p_init.add_argument("--crop-y", type=int, default=None, help="Optional vertical crop offset for 4:3 sources")
+    p_init.add_argument("--color-ref", default=None, help="Reference image/video path for auto color matching")
+    p_init.add_argument("--color-strength", type=float, default=0.72, help="Color match intensity 0..1")
+    p_init.add_argument(
+        "--bgm",
+        default=None,
+        help=f"BGM preset ({', '.join(BGM_PRESETS.keys())}) or custom audio file path",
+    )
     p_init.set_defaults(func=cmd_init)
+
+    p_rc = sub.add_parser("roughcut", help="Waveform-based talking-head breath/silence rough-cut")
+    p_rc.add_argument("input", help="Raw talking-head video")
+    p_rc.add_argument("--out", required=True, help="Output rough-cut MP4")
+    p_rc.add_argument("--noise-db", type=float, default=-32.0)
+    p_rc.add_argument("--min-silence", type=float, default=0.35)
+    p_rc.set_defaults(func=cmd_roughcut)
 
     p_matte = sub.add_parser("matte", help="Generate Apple Silicon Vision person foreground alpha PNGs")
     p_matte.add_argument("project", help="External project directory path")
     p_matte.add_argument("--id", required=True, help="Matte segment identifier")
     p_matte.add_argument("--start", type=float, required=True, help="Start offset inside prepared source.mp4")
     p_matte.add_argument("--duration", type=float, required=True, help="Duration in seconds")
+    p_matte.add_argument("--scale", type=int, default=720, help="Output height (720 for full-frame, 540 for corner cutout)")
     p_matte.set_defaults(func=cmd_matte)
 
     p_prev = sub.add_parser("preview", help="Render a single still frame for quick inspection")
@@ -334,7 +418,7 @@ def main() -> int:
     p_prev.add_argument("--out", default=None, help="Optional output PNG path")
     p_prev.set_defaults(func=cmd_preview)
 
-    p_ren = sub.add_parser("render", help="Render full 1080p MP4 and QA contact sheet")
+    p_ren = sub.add_parser("render", help="Render full 1080p MP4, 4x3 contact sheet, and 480w mobile check")
     p_ren.add_argument("project", help="External project directory path")
     p_ren.add_argument("--out", default=None, help="Optional output MP4 path")
     p_ren.add_argument("--concurrency", type=int, default=4, help="Remotion render concurrency")
