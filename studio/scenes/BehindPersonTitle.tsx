@@ -17,6 +17,8 @@ export interface BehindPersonTitleItem {
   to?: number;
   color?: string;
   fontSize?: number;
+  yOffset?: number;
+  solid?: boolean;
 }
 
 export interface BehindPersonTitleProps {
@@ -85,7 +87,7 @@ export const BehindPersonTitle: React.FC<BehindPersonTitleProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          paddingBottom: 140,
+          paddingBottom: 180 + (activeTitle?.yOffset ?? 0),
           opacity: fadeOut,
           pointerEvents: 'none',
         }}
@@ -95,18 +97,26 @@ export const BehindPersonTitle: React.FC<BehindPersonTitleProps> = ({
             key={activeTitle.text}
             style={{
               fontFamily: FONT_MONO,
-              fontSize: activeTitle.fontSize || 380,
+              fontSize: activeTitle.fontSize || 340,
               fontWeight: 900,
-              letterSpacing: '0.03em',
+              letterSpacing: '0.02em',
               lineHeight: 0.9,
               textAlign: 'center',
-              background: `linear-gradient(180deg, ${activeColor} 0%, ${activeColor}CC 72%, ${activeColor}55 100%)`,
-              backgroundClip: 'text',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              filter: 'drop-shadow(0 20px 36px rgba(0,0,0,0.38))',
+              ...(activeTitle.solid
+                ? {
+                    color: activeColor,
+                    WebkitTextStroke: '2px rgba(20, 22, 27, 0.25)',
+                    filter: 'drop-shadow(0 18px 34px rgba(0,0,0,0.46))',
+                  }
+                : {
+                    background: `linear-gradient(180deg, ${activeColor} 0%, ${activeColor}EE 75%, ${activeColor}99 100%)`,
+                    backgroundClip: 'text',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    filter: 'drop-shadow(0 18px 36px rgba(0,0,0,0.48))',
+                  }),
               opacity: titleAnim,
-              transform: `translateY(${interpolate(titleAnim, [0, 1], [100, 0])}px) scale(${interpolate(titleAnim, [0, 1], [0.86, 1])})`,
+              transform: `translateY(${interpolate(titleAnim, [0, 1], [90, 0])}px) scale(${interpolate(titleAnim, [0, 1], [0.88, 1])})`,
             }}
           >
             {activeTitle.text}
@@ -124,40 +134,39 @@ export const BehindPersonTitle: React.FC<BehindPersonTitleProps> = ({
         />
       </AbsoluteFill>
 
-      {/* Optional compact corner badge */}
+      {/* Optional compact bright tactile corner badge */}
       {cornerTag && frame >= cornerTag.from && (
         <div
           style={{
             position: 'absolute',
             zIndex: 15,
             right: 68,
-            top: 64,
+            top: 72,
             opacity: tagAnim * fadeOut,
-            transform: `translateY(${interpolate(tagAnim, [0, 1], [16, 0])}px)`,
+            transform: `translateY(${interpolate(tagAnim, [0, 1], [16, 0])}px) rotate(1deg)`,
           }}
         >
           <GlassCard
-            accentBorder={`${tagAccent}88`}
-            glow
-            style={{ padding: '14px 22px', borderRadius: 14 }}
+            variant="yellow"
+            style={{ padding: '12px 24px', borderRadius: 16 }}
           >
             <div
               style={{
                 fontFamily: FONT_MONO,
                 fontSize: 12,
-                fontWeight: 800,
-                color: tagAccent,
-                letterSpacing: '0.16em',
+                fontWeight: 900,
+                color: 'rgba(20, 22, 27, 0.72)',
+                letterSpacing: '0.14em',
               }}
             >
-              ● {cornerTag.kicker}
+              {cornerTag.kicker}
             </div>
             <div
               style={{
                 fontFamily: FONT_SANS,
-                fontSize: 20,
-                fontWeight: 800,
-                color: '#FFFFFF',
+                fontSize: 22,
+                fontWeight: 900,
+                color: COLORS.textDark,
                 marginTop: 2,
               }}
             >

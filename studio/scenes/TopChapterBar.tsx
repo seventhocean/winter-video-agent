@@ -13,7 +13,7 @@ export interface TopChapterBarProps {
   accent?: string;
 }
 
-export const TopChapterBar: React.FC<TopChapterBarProps> = ({ items, accent = 'cyan' }) => {
+export const TopChapterBar: React.FC<TopChapterBarProps> = ({ items, accent = 'yellow' }) => {
   const frame = useCurrentFrame();
   const c = resolveAccent(accent);
 
@@ -28,16 +28,16 @@ export const TopChapterBar: React.FC<TopChapterBarProps> = ({ items, accent = 'c
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 55,
-        padding: '7px 20px',
+        padding: '7px 22px',
         borderRadius: 999,
-        background: 'rgba(8, 10, 15, 0.72)',
-        border: '1px solid rgba(255, 255, 255, 0.12)',
-        backdropFilter: 'blur(14px)',
+        background: 'rgba(25, 26, 30, 0.86)',
+        border: '1.5px solid rgba(255, 255, 255, 0.14)',
+        backdropFilter: 'blur(12px)',
         display: 'flex',
         alignItems: 'center',
         gap: 14,
         pointerEvents: 'none',
-        boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+        boxShadow: '0 10px 26px rgba(0,0,0,0.42)',
       }}
     >
       {items.map((item, idx) => {

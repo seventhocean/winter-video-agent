@@ -8,7 +8,6 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
-  ChapterBadge,
   COLORS,
   DarkStudioBg,
   FONT_MONO,
@@ -28,25 +27,24 @@ export interface TimelineFlowStep {
 
 export interface TimelineFlowProps {
   number?: string;
-  kicker: string;
+  kicker?: string;
   title: string;
   watermark?: string;
   steps: TimelineFlowStep[];
 }
 
+const TILTS = [-1.1, 0.5, 1.1, -0.8];
+
 export const TimelineFlow: React.FC<TimelineFlowProps> = ({
-  number = '01',
-  kicker,
   title,
-  watermark = 'WORKFLOW OVERVIEW  ·  END TO END',
+  watermark = 'WINTER  ORIGINAL',
   steps,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enter = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
+  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 130 } });
 
-  // Progress bar advances across steps
   const lastAt = steps.length > 0 ? Math.max(...steps.map((s) => s.at)) : 60;
   const lineProgress = interpolate(frame, [6, Math.max(24, lastAt + 14)], [0, 100], {
     extrapolateLeft: 'clamp',
@@ -54,7 +52,6 @@ export const TimelineFlow: React.FC<TimelineFlowProps> = ({
     easing: Easing.out(Easing.cubic),
   });
 
-  // Determine latest active step
   let currentIdx = -1;
   steps.forEach((s, idx) => {
     if (frame >= s.at) currentIdx = idx;
@@ -62,31 +59,36 @@ export const TimelineFlow: React.FC<TimelineFlowProps> = ({
 
   return (
     <AbsoluteFill>
-      <DarkStudioBg accent={COLORS.cyan} secondaryAccent={COLORS.emerald} watermarkText={watermark} />
+      <DarkStudioBg watermarkText={watermark} />
 
       <div
         style={{
           position: 'absolute',
-          inset: '58px 86px 248px 86px',
+          inset: '86px 88px 168px 88px',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 24,
         }}
       >
         <div style={{ opacity: enter }}>
-          <ChapterBadge number={number} kicker={kicker} title={title} accent={COLORS.cyan} />
+          <GlassCard variant="yellow" style={{ padding: '11px 34px', borderRadius: 999 }}>
+            <span style={{ fontFamily: FONT_SANS, fontSize: 27, fontWeight: 900, color: COLORS.textDark }}>
+              {title}
+            </span>
+          </GlassCard>
         </div>
 
-        {/* Horizontal Timeline Connector + Cards */}
-        <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 36 }}>
-          {/* Connecting Progress Rail */}
+        {/* Horizontal Progress Rail + Tactile Cards */}
+        <div style={{ position: 'relative', flex: 1, width: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 32 }}>
           <div
             style={{
               position: 'relative',
-              height: 4,
-              margin: '0 80px',
+              height: 6,
+              margin: '0 76px',
               borderRadius: 99,
-              background: 'rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.14)',
               overflow: 'hidden',
             }}
           >
@@ -94,45 +96,42 @@ export const TimelineFlow: React.FC<TimelineFlowProps> = ({
               style={{
                 width: `${lineProgress}%`,
                 height: '100%',
-                background: `linear-gradient(90deg, ${COLORS.cyan}, ${COLORS.emerald}, ${COLORS.amber})`,
-                boxShadow: `0 0 18px ${COLORS.cyan}`,
+                background: `linear-gradient(90deg, ${COLORS.yellow}, ${COLORS.cyan}, ${COLORS.emerald})`,
               }}
             />
           </div>
 
-          {/* Step Cards Grid */}
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: `repeat(${steps.length}, 1fr)`,
-              gap: 24,
+              gap: 28,
               alignItems: 'stretch',
             }}
           >
             {steps.map((st, idx) => {
-              const col = resolveAccent(st.accent || (idx % 2 === 0 ? 'cyan' : 'emerald'));
               const active = frame >= st.at;
               const isCurrent = idx === currentIdx;
               const s = spring({
                 frame: Math.max(0, frame - st.at),
                 fps,
-                config: { damping: 15, stiffness: 155 },
+                config: { damping: 14, stiffness: 155 },
               });
+              const tilt = TILTS[idx % TILTS.length];
               return (
                 <GlassCard
                   key={st.num}
-                  accentBorder={isCurrent ? col : active ? `${col}66` : 'rgba(255,255,255,0.08)'}
-                  glow={isCurrent}
+                  variant={isCurrent ? 'yellow' : 'light'}
                   style={{
                     padding: '32px 28px',
-                    minHeight: 330,
+                    minHeight: 340,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     opacity: active ? s : 0.22,
                     transform: active
-                      ? `translateY(${interpolate(s, [0, 1], [32, 0]) + (isCurrent ? -12 : 0)}px) scale(${isCurrent ? 1.03 : 1})`
-                      : 'none',
+                      ? `translateY(${interpolate(s, [0, 1], [32, 0]) + (isCurrent ? -10 : 0)}px) rotate(${tilt}deg) scale(${isCurrent ? 1.03 : 0.99})`
+                      : `rotate(${tilt}deg)`,
                   }}
                 >
                   <div>
@@ -143,41 +142,34 @@ export const TimelineFlow: React.FC<TimelineFlowProps> = ({
                           fontSize: 44,
                           fontWeight: 900,
                           lineHeight: 1,
-                          color: col,
-                          textShadow: active ? `0 0 24px ${col}55` : 'none',
+                          color: COLORS.textDark,
                         }}
                       >
                         {st.num}
                       </span>
                       <span
                         style={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: '50%',
-                          background: active ? col : 'rgba(255,255,255,0.18)',
-                          boxShadow: isCurrent ? `0 0 16px ${col}` : 'none',
+                          padding: '4px 12px',
+                          borderRadius: 999,
+                          background: isCurrent ? 'rgba(20,22,27,0.14)' : '#FEF08A',
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontWeight: 900,
+                          color: COLORS.textDark,
+                          letterSpacing: '0.08em',
                         }}
-                      />
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        letterSpacing: '0.16em',
-                        color: col,
-                        marginTop: 18,
-                      }}
-                    >
-                      {st.en}
+                      >
+                        {st.en}
+                      </span>
                     </div>
                     <div
                       style={{
                         fontFamily: FONT_SANS,
-                        fontSize: 30,
-                        fontWeight: 800,
-                        color: COLORS.textPrimary,
-                        marginTop: 6,
+                        fontSize: 31,
+                        fontWeight: 900,
+                        color: COLORS.textDark,
+                        marginTop: 22,
+                        lineHeight: 1.25,
                       }}
                     >
                       {st.title}
@@ -187,11 +179,12 @@ export const TimelineFlow: React.FC<TimelineFlowProps> = ({
                   <div
                     style={{
                       paddingTop: 16,
-                      borderTop: '1px solid rgba(255,255,255,0.08)',
+                      borderTop: '1px solid rgba(20,22,27,0.12)',
                       fontFamily: FONT_SANS,
-                      fontSize: 18,
+                      fontSize: 19,
+                      fontWeight: 600,
                       lineHeight: 1.5,
-                      color: COLORS.textSecondary,
+                      color: 'rgba(20, 22, 27, 0.78)',
                     }}
                   >
                     {st.desc}

@@ -63,17 +63,24 @@ def main() -> int:
     )
 
     out_prefix = args.out.with_suffix("")
-    subprocess.run(
-        [
-            whisper_bin,
-            "-m", str(model),
-            "-l", args.lang,
-            "-f", str(wav_path),
-            "-oj",
-            "-of", str(out_prefix),
-        ],
-        check=True,
-    )
+    dtw_preset = None
+    name_low = model.name.lower()
+    for preset in ("large-v3-turbo", "large-v3", "large-v2", "medium", "small", "base", "tiny"):
+        if preset in name_low:
+            dtw_preset = preset
+            break
+    cmd = [
+        whisper_bin,
+        "-m", str(model),
+        "-l", args.lang,
+        "-f", str(wav_path),
+        "-ojf",
+        "-of", str(out_prefix),
+    ]
+    if dtw_preset:
+        # Disable flash-attn so whisper-cli actually computes true DTW token timestamps
+        cmd += ["-nfa", "-dtw", dtw_preset]
+    subprocess.run(cmd, check=True)
     wav_path.unlink(missing_ok=True)
     print(f"Transcript written to {out_prefix}.json")
     return 0

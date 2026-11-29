@@ -429,11 +429,11 @@ export const CinemaSubtitles: React.FC<{
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: 28,
+        bottom: 24,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 3,
+        gap: 4,
         opacity,
         transform: `translateY(${y}px)`,
         pointerEvents: 'none',
@@ -458,12 +458,13 @@ export const CinemaSubtitles: React.FC<{
         <div
           style={{
             fontFamily: FONT_SANS,
-            fontSize: 17,
-            fontWeight: 500,
-            color: 'rgba(235, 238, 245, 0.88)',
-            padding: '2px 12px',
+            fontSize: 23,
+            fontWeight: 600,
+            color: 'rgba(242, 245, 252, 0.92)',
+            letterSpacing: '0.01em',
+            padding: '3px 16px',
             borderRadius: 6,
-            background: 'rgba(10, 11, 14, 0.62)',
+            background: 'rgba(10, 11, 14, 0.68)',
           }}
         >
           {active.en}

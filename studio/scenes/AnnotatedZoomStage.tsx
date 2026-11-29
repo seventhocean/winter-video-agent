@@ -37,9 +37,12 @@ export interface AnnotatedZoomStageProps {
   watermark?: string;
   mediaSrc: string;
   mediaType?: 'image' | 'video';
+  playbackRate?: number;
+  objectPosition?: string;
   windowTitle?: string;
   accent?: string;
   fit?: 'contain' | 'cover';
+  lightSurface?: boolean;
   privacyBlurLeftPct?: number;
   callouts?: ZoomCalloutBox[];
   scaleMeter?: {
@@ -62,9 +65,12 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
   watermark = 'WINTER  ORIGINAL',
   mediaSrc,
   mediaType = 'image',
+  playbackRate = 1,
+  objectPosition = 'center center',
   windowTitle = 'Antigravity',
   accent = 'yellow',
   fit = 'contain',
+  lightSurface = false,
   privacyBlurLeftPct = 0,
   callouts = [],
   scaleMeter,
@@ -166,17 +172,26 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
               <div style={{ width: 46 }} />
             </div>
 
-            <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#111318' }}>
+            <div
+              style={{
+                flex: 1,
+                position: 'relative',
+                overflow: 'hidden',
+                background: lightSurface ? '#FFFFFF' : '#111318',
+                padding: lightSurface ? 18 : 0,
+              }}
+            >
               {mediaType === 'video' ? (
                 <OffthreadVideo
                   src={staticFile(mediaSrc)}
+                  playbackRate={playbackRate}
                   muted
-                  style={{ width: '100%', height: '100%', objectFit: fit }}
+                  style={{ width: '100%', height: '100%', objectFit: fit, objectPosition }}
                 />
               ) : (
                 <Img
                   src={staticFile(mediaSrc)}
-                  style={{ width: '100%', height: '100%', objectFit: fit }}
+                  style={{ width: '100%', height: '100%', objectFit: fit, objectPosition }}
                 />
               )}
 

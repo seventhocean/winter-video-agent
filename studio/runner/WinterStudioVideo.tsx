@@ -21,11 +21,13 @@ import { AnnotatedZoomStage } from '../scenes/AnnotatedZoomStage';
 import { BeforeAfterSplit } from '../scenes/BeforeAfterSplit';
 import { BehindPersonTitle } from '../scenes/BehindPersonTitle';
 import { BrollStage } from '../scenes/BrollStage';
+import { ContrastCards } from '../scenes/ContrastCards';
 import { CornerHud } from '../scenes/CornerHud';
 import { DualCompareScene } from '../scenes/DualCompareScene';
 import { ElementCardMatrix } from '../scenes/ElementCardMatrix';
 import { GlobalNetworkNode } from '../scenes/GlobalNetworkNode';
 import { HardwareBreakdown } from '../scenes/HardwareBreakdown';
+import { KineticTalkingHead } from '../scenes/KineticTalkingHead';
 import { MetricBarCompare } from '../scenes/MetricBarCompare';
 import { SeriesTitleCard } from '../scenes/SeriesTitleCard';
 import { SpeakerOverlay } from '../scenes/SpeakerOverlay';
@@ -49,7 +51,9 @@ export interface TimelineSegment {
     | 'element-card-matrix'
     | 'before-after-split'
     | 'annotated-zoom-stage'
-    | 'top-chapter-bar';
+    | 'top-chapter-bar'
+    | 'kinetic-talking-head'
+    | 'contrast-cards';
   from: number;
   duration: number;
   transition?: TransitionStyle;
@@ -70,6 +74,12 @@ export interface TimelineBgm {
   fadeOutFrames?: number;
 }
 
+export interface CameraCue {
+  from: number;
+  to: number;
+  scale: number;
+}
+
 export interface TimelineConfig {
   fps: number;
   width: number;
@@ -78,6 +88,7 @@ export interface TimelineConfig {
   sourceVideo?: string;
   bgm?: TimelineBgm | null;
   chapterBar?: { items: ChapterBarItem[]; accent?: string } | null;
+  cameraCues?: CameraCue[];
   subtitleHighlights?: SubtitleHighlight[];
   segments: TimelineSegment[];
   subtitles: SubtitleCue[];
@@ -122,17 +133,68 @@ function renderSegment(seg: TimelineSegment, sourceVideo?: string): React.ReactN
       return <AnnotatedZoomStage {...(seg.props as any)} />;
     case 'top-chapter-bar':
       return <TopChapterBar {...(seg.props as any)} />;
+    case 'kinetic-talking-head':
+      return <KineticTalkingHead {...(seg.props as any)} />;
+    case 'contrast-cards':
+      return <ContrastCards {...(seg.props as any)} />;
     default:
       return null;
   }
 }
 
+const OPAQUE_FULLSCREEN_TYPES = new Set([
+  'behind-person-title',
+  'dual-compare',
+  'series-title',
+  'global-node',
+  'hardware-breakdown',
+  'metric-bar-compare',
+  'broll-stage',
+  'table-spotlight',
+  'timeline-flow',
+  'element-card-matrix',
+  'before-after-split',
+  'annotated-zoom-stage',
+  'contrast-cards',
+]);
+
+function isBaseVideoOccluded(frame: number, segments: TimelineSegment[]): boolean {
+  for (const seg of segments) {
+    const isOpaque =
+      OPAQUE_FULLSCREEN_TYPES.has(seg.type) ||
+      (seg.type === 'speaker-overlay' && seg.props?.mode === 'split-card');
+    if (!isOpaque) continue;
+    const hasTrans = Boolean(seg.transition && seg.transition !== 'none');
+    const padIn = hasTrans ? 11 : 0;
+    const padOut = hasTrans ? 10 : 0;
+    if (frame >= seg.from + padIn && frame < seg.from + seg.duration - padOut) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ timeline }) => {
   const frame = useCurrentFrame();
-  const subtleScale = interpolate(frame % 180, [0, 180], [1.0, 1.032], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const baseOccluded = isBaseVideoOccluded(frame, timeline.segments);
+  // Smooth continuous organic breathing (zero abrupt periodic jump!) + optional director punch-in cues
+  const organicBreath = 1.0 + (1 - Math.cos((frame * Math.PI) / 150)) * 0.015;
+  let punchScale = 1.0;
+  for (const cue of timeline.cameraCues || []) {
+    if (frame >= cue.from && frame < cue.to) {
+      const rampIn = interpolate(frame, [cue.from, cue.from + 14], [1.0, cue.scale], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+      const rampOut = interpolate(frame, [cue.to - 12, cue.to], [cue.scale, 1.0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+      punchScale = Math.min(rampIn, rampOut);
+      break;
+    }
+  }
+  const subtleScale = organicBreath * punchScale;
 
   const bgm = timeline.bgm;
   const totalFrames = Math.max(1, timeline.durationInFrames || 300);
@@ -169,8 +231,8 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
         />
       )}
 
-      {/* Clean Talking Head Base Layer (ZERO half-screen dark mask!) */}
-      {timeline.sourceVideo && (
+      {/* Clean Talking Head Base Layer (skipped when 100% occluded by full-screen opaque MG to cut render time ~2x) */}
+      {timeline.sourceVideo && !baseOccluded && (
         <AbsoluteFill style={{ overflow: 'hidden' }}>
           <OffthreadVideo
             src={staticFile(timeline.sourceVideo)}

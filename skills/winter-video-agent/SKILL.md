@@ -57,9 +57,11 @@ python3 -B tools/cli.py init /Users/winter/Movies/WinterVideoAgentProjects/<proj
 ### 3. 获取时间戳与编写 `<project>/timeline.json`
 运行 `python3 -B tools/transcribe.py <project>/work/remotion/public/assets/source.mp4 --out <project>/transcript.json`（若无本地模型则抽缩略图读取原字幕时间点）。
 
-可用内置场景（15 个，支持组合、叠加与全局顶置章节进度条 `chapterBar`）：
+可用内置场景（17 个，支持组合、叠加、平滑推镜 `cameraCues` 与全局顶置章节进度条 `chapterBar`）：
 - `behind-person-title`：零遮罩 + Vision 人像抠像背后巨字（需跑 `matte`）
-- `speaker-overlay`：`mode: "circle-pip"`（四角可选圆形画中画，录屏段推荐 `top-right`）、`mode: "cutout-corner"`（右下/左下角无框抠像口播，需跑 `matte`）、`mode: "split-card"`（左右分屏 Tips 卡片）
+- `kinetic-talking-head`：长口播镜头左右双侧浮动图标卡 + 斜角砸章（避免单调单侧词条，零暗遮罩）
+- `contrast-cards`：全屏明亮实体 VS 对比舞台（安全 vs 高危 / 痛点 vs 方案，含砸章与 `VS` 徽章）
+- `speaker-overlay`：`mode: "circle-pip"`（四角可选圆形画中画，支持 `objectPosition`/`zoom` 精准居中）、`mode: "cutout-corner"`（右下/左下角无框抠像口播，需跑 `matte`）、`mode: "split-card"`（左右分屏 Tips 卡片或竖图速查卡 `rightImage`）
 - `element-card-matrix`：化学元素周期表式模型/产品对比矩阵卡片（含原子序数、套餐徽章与主力推荐光环）
 - `before-after-split`：双窗前后对比舞台（内置左侧隐私模糊 `privacyBlurLeftPct` 与底部可抄写代码横幅）
 - `annotated-zoom-stage`：真实界面局部聚焦 + 动态荧光聚光框 + 竖向语义标尺（如 `最严—最松`）+ 可选上下文压缩条 `contextBar`
