@@ -2,21 +2,33 @@ import React from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 
 export const FONT_SANS =
-  "'PingFang SC', 'SF Pro Display', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif";
+  "'PingFang SC', 'SF Pro Rounded', 'SF Pro Display', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif";
 export const FONT_MONO =
-  "'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace";
+  "'SF Pro Rounded', 'SF Pro Display', 'JetBrains Mono', -apple-system, sans-serif";
 
-export type AccentName = 'cyan' | 'emerald' | 'amber' | 'rose';
+export type AccentName = 'cyan' | 'emerald' | 'amber' | 'rose' | 'blue' | 'purple' | 'yellow' | 'coral';
 
 export const COLORS = {
-  bg: '#080A0F',
-  cyan: '#38BDF8',
-  emerald: '#10B981',
-  amber: '#F59E0B',
-  rose: '#F43F5E',
-  textPrimary: '#F8FAFC',
-  textSecondary: 'rgba(226, 232, 240, 0.76)',
-  textMuted: 'rgba(148, 163, 184, 0.64)',
+  // Neutral bright charcoal (TzFilm-style, NOT gloomy blue-black!)
+  bg: '#191A1E',
+  surfaceDark: '#23262E',
+  surfaceDarkBorder: '#353945',
+  surfaceLight: '#FFFFFF',
+  surfaceYellow: '#FFE052',
+  // Vibrant clean editorial palette
+  cyan: '#5DD4FF',
+  blue: '#4FA3FF',
+  emerald: '#34D399',
+  amber: '#FFE052',
+  yellow: '#FFE052',
+  coral: '#FF8A5B',
+  rose: '#FF6B7A',
+  purple: '#B794FF',
+  googleBlue: '#1A56DB',
+  textPrimary: '#FFFFFF',
+  textDark: '#14161B',
+  textSecondary: 'rgba(235, 238, 245, 0.82)',
+  textMuted: 'rgba(180, 186, 198, 0.68)',
 };
 
 export function resolveAccent(name?: string): string {
@@ -25,137 +37,56 @@ export function resolveAccent(name?: string): string {
   return name;
 }
 
-/** Deterministic PRNG (mulberry32) so every seek(frame) renders identically */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const AMBIENT_PARTICLES = (() => {
-  const rng = mulberry32(20261126);
-  return Array.from({ length: 24 }, () => ({
-    x: rng() * 1920,
-    y: rng() * 880, // strictly above bottom 170px subtitle safe zone
-    r: 1.4 + rng() * 2.4,
-    speedY: 0.35 + rng() * 0.75,
-    phase: rng() * Math.PI * 2,
-  }));
-})();
-
+/**
+ * Bright neutral charcoal studio background with soft depth-of-field horizontal typography watermark.
+ * Zero dark-tech dot grids, zero heavy gloomy vignette, zero sci-fi floating particles.
+ */
 export const DarkStudioBg: React.FC<{
   accent?: string;
   secondaryAccent?: string;
   watermarkText?: string;
-}> = ({
-  accent = COLORS.cyan,
-  secondaryAccent = COLORS.emerald,
-  watermarkText = 'WINTER STUDIO  ·  MOTION SYSTEM',
-}) => {
+}> = ({ watermarkText = 'WINTER  ORIGINAL' }) => {
   const frame = useCurrentFrame();
-  const driftX = Math.sin(frame * 0.015) * 42;
-  const driftY = Math.cos(frame * 0.012) * 26;
-  const c1 = resolveAccent(accent);
-  const c2 = resolveAccent(secondaryAccent);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg, overflow: 'hidden' }}>
-      <AbsoluteFill
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(255,255,255,0.065) 1px, transparent 1px)',
-          backgroundSize: '30px 30px',
-        }}
-      />
+    <AbsoluteFill
+      style={{
+        background: 'radial-gradient(ellipse at 50% 42%, #23252B 0%, #191A1E 58%, #141518 100%)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Clean, soft-focused horizontal architectural typography watermark (TzFilm signature) */}
       <div
         style={{
           position: 'absolute',
-          width: 920,
-          height: 920,
-          borderRadius: '50%',
-          left: -180 + driftX,
-          top: -220 + driftY,
-          background: `radial-gradient(circle, ${c1}24 0%, transparent 65%)`,
-          filter: 'blur(30px)',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          width: 820,
-          height: 820,
-          borderRadius: '50%',
-          right: -160 - driftX,
-          bottom: -240 - driftY,
-          background: `radial-gradient(circle, ${c2}1C 0%, transparent 65%)`,
-          filter: 'blur(30px)',
-        }}
-      />
-      {/* Ambient floating light specks (continuous secondary motion, strictly above y=900) */}
-      <svg
-        width="1920"
-        height="900"
-        viewBox="0 0 1920 900"
-        style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}
-      >
-        {AMBIENT_PARTICLES.map((p, idx) => {
-          const py = ((p.y - frame * p.speedY) % 880 + 880) % 880;
-          const px = p.x + Math.sin(frame * 0.03 + p.phase) * 14;
-          const op = 0.14 + 0.22 * (0.5 + 0.5 * Math.sin(frame * 0.08 + p.phase));
-          return (
-            <circle
-              key={idx}
-              cx={px}
-              cy={py}
-              r={p.r}
-              fill={idx % 3 === 0 ? c1 : '#FFFFFF'}
-              fillOpacity={op}
-            />
-          );
-        })}
-      </svg>
-
-      <div
-        style={{
-          position: 'absolute',
-          inset: -200,
+          inset: '-40px -160px',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-around',
-          transform: 'rotate(-8deg)',
-          opacity: 0.028,
+          opacity: 0.06,
+          filter: 'blur(2px)',
           pointerEvents: 'none',
           userSelect: 'none',
         }}
       >
-        {[0, 1, 2, 3, 4, 5].map((row) => (
+        {[0, 1, 2, 3, 4].map((row) => (
           <div
             key={row}
             style={{
               whiteSpace: 'nowrap',
-              fontFamily: FONT_MONO,
-              fontSize: 54,
-              fontWeight: 800,
-              letterSpacing: '0.16em',
+              fontFamily: FONT_SANS,
+              fontSize: 138,
+              fontWeight: 900,
+              letterSpacing: '0.06em',
               color: '#FFFFFF',
-              transform: `translateX(${(row % 2 === 0 ? -1 : 1) * (frame * 0.35 + row * 90)}px)`,
+              lineHeight: 1.0,
+              transform: `translateX(${(row % 2 === 0 ? -1 : 1) * (frame * 0.25) + (row % 2 === 0 ? -80 : 120)}px)`,
             }}
           >
-            {`${watermarkText}    ${watermarkText}    ${watermarkText}`}
+            {`${watermarkText}   ${watermarkText}   ${watermarkText}`}
           </div>
         ))}
       </div>
-      <AbsoluteFill
-        style={{
-          background:
-            'radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(3, 5, 10, 0.78) 100%)',
-        }}
-      />
     </AbsoluteFill>
   );
 };
@@ -166,7 +97,7 @@ export const SceneTransition: React.FC<{
   styleType?: TransitionStyle;
   accent?: string;
   children: React.ReactNode;
-}> = ({ styleType = 'fade', accent = COLORS.cyan, children }) => {
+}> = ({ styleType = 'fade', accent = COLORS.yellow, children }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const c = resolveAccent(accent);
@@ -175,8 +106,8 @@ export const SceneTransition: React.FC<{
     return <AbsoluteFill>{children}</AbsoluteFill>;
   }
 
-  const inDur = 11;
-  const outDur = 10;
+  const inDur = 10;
+  const outDur = 9;
   const inP = interpolate(frame, [0, inDur], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -189,7 +120,7 @@ export const SceneTransition: React.FC<{
   });
 
   if (styleType === 'slide-push') {
-    const tx = interpolate(inP, [0, 1], [120, 0]) - interpolate(outP, [0, 1], [0, 90]);
+    const tx = interpolate(inP, [0, 1], [96, 0]) - interpolate(outP, [0, 1], [0, 72]);
     return (
       <AbsoluteFill style={{ opacity: inP * (1 - outP), transform: `translateX(${tx}px)` }}>
         {children}
@@ -198,8 +129,8 @@ export const SceneTransition: React.FC<{
   }
 
   if (styleType === 'zoom-blur') {
-    const scale = interpolate(inP, [0, 1], [1.06, 1.0]) + outP * 0.04;
-    const blur = (1 - inP) * 10 + outP * 8;
+    const scale = interpolate(inP, [0, 1], [1.04, 1.0]) + outP * 0.03;
+    const blur = (1 - inP) * 7 + outP * 6;
     return (
       <AbsoluteFill
         style={{
@@ -214,7 +145,7 @@ export const SceneTransition: React.FC<{
   }
 
   if (styleType === 'scan-sweep') {
-    const sweepY = interpolate(frame, [0, 16], [-10, 110], {
+    const sweepY = interpolate(frame, [0, 15], [-10, 110], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
       easing: Easing.inOut(Easing.cubic),
@@ -222,16 +153,16 @@ export const SceneTransition: React.FC<{
     return (
       <AbsoluteFill style={{ opacity: inP * (1 - outP) }}>
         {children}
-        {frame < 16 && (
+        {frame < 15 && (
           <div
             style={{
               position: 'absolute',
               left: 0,
               right: 0,
               top: `${sweepY}%`,
-              height: 4,
+              height: 3,
               background: `linear-gradient(90deg, transparent, ${c}, #FFFFFF, ${c}, transparent)`,
-              boxShadow: `0 0 28px ${c}, 0 0 10px #FFFFFF`,
+              boxShadow: `0 0 22px ${c}`,
               pointerEvents: 'none',
               zIndex: 45,
             }}
@@ -244,101 +175,183 @@ export const SceneTransition: React.FC<{
   return <AbsoluteFill style={{ opacity: inP * (1 - outP) }}>{children}</AbsoluteFill>;
 };
 
+/**
+ * Tactile solid physical card (replaces gloomy dark-blue sci-fi glass cards).
+ * Supports 'dark' (matte slate with crisp edge & thick drop shadow), 'light' (bright white Apple/Google UI sheet),
+ * and 'yellow' (vibrant #FFE052 punchy highlight block with crisp black typography).
+ */
 export const GlassCard: React.FC<{
   children: React.ReactNode;
   style?: React.CSSProperties;
   accentBorder?: string;
   glow?: boolean;
-}> = ({ children, style, accentBorder, glow = false }) => {
-  const borderColor = accentBorder || 'rgba(255, 255, 255, 0.12)';
+  variant?: 'dark' | 'light' | 'yellow';
+}> = ({ children, style, accentBorder, glow = false, variant = 'dark' }) => {
+  if (variant === 'light') {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          background: '#FFFFFF',
+          border: `1.5px solid ${accentBorder || 'rgba(15, 23, 42, 0.12)'}`,
+          borderRadius: 20,
+          boxShadow:
+            '0 24px 56px rgba(0, 0, 0, 0.42), 0 6px 0 rgba(0, 0, 0, 0.22)',
+          overflow: 'hidden',
+          color: COLORS.textDark,
+          ...style,
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  if (variant === 'yellow') {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          background: 'linear-gradient(180deg, #FFE566 0%, #FFD633 100%)',
+          border: '1.5px solid rgba(255, 255, 255, 0.45)',
+          borderRadius: 20,
+          boxShadow:
+            '0 18px 42px rgba(0, 0, 0, 0.42), 0 6px 0 #C49B0E',
+          overflow: 'hidden',
+          color: COLORS.textDark,
+          ...style,
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  const borderColor = accentBorder || 'rgba(255, 255, 255, 0.14)';
   return (
     <div
       style={{
         position: 'relative',
-        background:
-          'linear-gradient(160deg, rgba(20, 26, 40, 0.88) 0%, rgba(11, 15, 24, 0.94) 100%)',
-        border: `1px solid ${borderColor}`,
+        background: 'linear-gradient(180deg, #282B34 0%, #20232B 100%)',
+        border: `1.8px solid ${borderColor}`,
         borderRadius: 20,
         boxShadow: glow
-          ? `0 28px 70px rgba(0, 0, 0, 0.65), 0 0 36px ${accentBorder}30, inset 0 1px 0 rgba(255,255,255,0.12)`
-          : '0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.09)',
-        backdropFilter: 'blur(24px)',
+          ? `0 22px 52px rgba(0, 0, 0, 0.52), 0 7px 0 rgba(10, 12, 16, 0.85), 0 0 28px ${accentBorder}2E`
+          : '0 20px 48px rgba(0, 0, 0, 0.46), 0 7px 0 rgba(10, 12, 16, 0.8)',
         overflow: 'hidden',
         ...style,
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: '12%',
-          right: '12%',
-          height: 1,
-          background: accentBorder
-            ? `linear-gradient(90deg, transparent, ${accentBorder}, transparent)`
-            : 'linear-gradient(90deg, transparent, rgba(255,255,255,0.32), transparent)',
-          pointerEvents: 'none',
-        }}
-      />
       {children}
     </div>
   );
 };
 
-export const ChapterBadge: React.FC<{
-  number: string;
-  kicker: string;
-  title: string;
-  accent?: string;
-}> = ({ number, kicker, title, accent = COLORS.cyan }) => {
-  const c = resolveAccent(accent);
+/**
+ * Signature hollow glowing neon-tube element symbol (H, Ne, C, Ar) just like TzFilm's periodic table cards.
+ */
+export const NeonTubeSymbol: React.FC<{
+  symbol: string;
+  color: string;
+  size?: number;
+}> = ({ symbol, color, size = 122 }) => {
+  const c = resolveAccent(color);
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+    <div
+      style={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: size * 1.15,
+      }}
+    >
+      {/* Soft warm inner aura behind the tube */}
       <div
         style={{
-          fontFamily: FONT_MONO,
-          fontSize: 48,
-          fontWeight: 800,
-          lineHeight: 1,
-          color: c,
-          textShadow: `0 0 28px ${c}55`,
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {number}
-      </div>
-      <div
-        style={{
-          width: 2,
-          height: 40,
-          background: `linear-gradient(180deg, ${c}, transparent)`,
-          borderRadius: 2,
+          position: 'absolute',
+          width: size * 1.35,
+          height: size * 1.1,
+          borderRadius: '50%',
+          background: `radial-gradient(circle, ${c}55 0%, transparent 68%)`,
+          filter: 'blur(16px)',
+          pointerEvents: 'none',
         }}
       />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div
-          style={{
-            fontFamily: FONT_MONO,
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: '0.18em',
-            color: c,
-            textTransform: 'uppercase',
-          }}
+      <svg
+        width={Math.max(190, symbol.length * size * 0.92)}
+        height={size * 1.15}
+        viewBox={`0 0 ${Math.max(190, symbol.length * size * 0.92)} ${size * 1.15}`}
+        style={{ overflow: 'visible' }}
+      >
+        {/* Outer colored glow stroke */}
+        <text
+          x="50%"
+          y="55%"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily={FONT_SANS}
+          fontSize={size}
+          fontWeight="600"
+          fill="none"
+          stroke={c}
+          strokeWidth="6.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          style={{ filter: `drop-shadow(0 0 12px ${c}) drop-shadow(0 0 26px ${c}AA)` }}
         >
-          {kicker}
-        </div>
-        <div
-          style={{
-            fontFamily: FONT_SANS,
-            fontSize: 24,
-            fontWeight: 700,
-            color: COLORS.textPrimary,
-            letterSpacing: '0.02em',
-          }}
+          {symbol}
+        </text>
+        {/* Crisp bright white-tinted inner tube core */}
+        <text
+          x="50%"
+          y="55%"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily={FONT_SANS}
+          fontSize={size}
+          fontWeight="600"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity="0.88"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
         >
-          {title}
-        </div>
+          {symbol}
+        </text>
+      </svg>
+    </div>
+  );
+};
+
+/**
+ * Clean, lightweight editorial pill header (replaces heavy sci-fi numbered header bar).
+ */
+export const ChapterBadge: React.FC<{
+  number?: string;
+  kicker?: string;
+  title: string;
+  accent?: string;
+}> = ({ title, accent = COLORS.yellow }) => {
+  const c = resolveAccent(accent);
+  const isLightBadge = c === COLORS.yellow || c === COLORS.amber || c === COLORS.cyan || c === COLORS.emerald;
+  return (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+      <div
+        style={{
+          padding: '10px 26px',
+          borderRadius: 999,
+          background: c,
+          color: isLightBadge ? COLORS.textDark : '#FFFFFF',
+          fontFamily: FONT_SANS,
+          fontSize: 24,
+          fontWeight: 900,
+          letterSpacing: '0.02em',
+          boxShadow: '0 10px 26px rgba(0,0,0,0.38), 0 4px 0 rgba(0,0,0,0.22)',
+        }}
+      >
+        {title}
       </div>
     </div>
   );
@@ -368,13 +381,7 @@ function renderHighlightedText(text: string, highlights: SubtitleHighlight[]): R
     if (!match) return <React.Fragment key={idx}>{part}</React.Fragment>;
     const c = resolveAccent(match.color);
     return (
-      <span
-        key={idx}
-        style={{
-          color: c,
-          textShadow: `0 0 18px ${c}66, 0 2px 10px rgba(0,0,0,0.9)`,
-        }}
-      >
+      <span key={idx} style={{ color: c }}>
         {part}
       </span>
     );
@@ -393,7 +400,6 @@ export const CinemaSubtitles: React.FC<{
   const prev = activeIdx > 0 ? cues[activeIdx - 1] : null;
   const contiguousFromPrev = prev !== null && active.from - prev.to <= 2;
 
-  // Avoid subtitle blink when two cues are back-to-back
   const fadeIn = contiguousFromPrev
     ? 1
     : interpolate(frame, [active.from, active.from + 4], [0, 1], {
@@ -412,7 +418,7 @@ export const CinemaSubtitles: React.FC<{
   const opacity = Math.min(fadeIn, fadeOut);
   const y = contiguousFromPrev
     ? 0
-    : interpolate(frame, [active.from, active.from + 5], [5, 0], {
+    : interpolate(frame, [active.from, active.from + 5], [4, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
@@ -423,11 +429,11 @@ export const CinemaSubtitles: React.FC<{
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: 30,
+        bottom: 28,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 4,
+        gap: 3,
         opacity,
         transform: `translateY(${y}px)`,
         pointerEvents: 'none',
@@ -437,15 +443,13 @@ export const CinemaSubtitles: React.FC<{
       <div
         style={{
           fontFamily: FONT_SANS,
-          fontSize: 38,
+          fontSize: 40,
           fontWeight: 700,
           color: '#FFFFFF',
-          letterSpacing: '0.03em',
-          textShadow: '0 2px 14px rgba(0,0,0,0.92), 0 0 4px rgba(0,0,0,0.85)',
-          padding: '6px 22px',
-          borderRadius: 12,
-          background: 'rgba(8, 10, 15, 0.58)',
-          backdropFilter: 'blur(10px)',
+          letterSpacing: '0.02em',
+          padding: '5px 22px',
+          borderRadius: 8,
+          background: 'rgba(10, 11, 14, 0.78)',
         }}
       >
         {renderHighlightedText(active.zh, highlights)}
@@ -454,11 +458,12 @@ export const CinemaSubtitles: React.FC<{
         <div
           style={{
             fontFamily: FONT_SANS,
-            fontSize: 16,
+            fontSize: 17,
             fontWeight: 500,
-            color: 'rgba(226, 232, 240, 0.85)',
-            letterSpacing: '0.02em',
-            textShadow: '0 2px 10px rgba(0,0,0,0.95)',
+            color: 'rgba(235, 238, 245, 0.88)',
+            padding: '2px 12px',
+            borderRadius: 6,
+            background: 'rgba(10, 11, 14, 0.62)',
           }}
         >
           {active.en}

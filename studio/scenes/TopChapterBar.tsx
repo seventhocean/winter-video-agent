@@ -24,7 +24,7 @@ export const TopChapterBar: React.FC<TopChapterBarProps> = ({ items, accent = 'c
     <div
       style={{
         position: 'absolute',
-        top: 22,
+        top: 16,
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 55,

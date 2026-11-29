@@ -7,12 +7,12 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
-  ChapterBadge,
   COLORS,
   DarkStudioBg,
   FONT_MONO,
   FONT_SANS,
   GlassCard,
+  NeonTubeSymbol,
   resolveAccent,
 } from '../design-system';
 
@@ -21,7 +21,7 @@ export interface ElementModelCard {
   symbol: string;
   zhName: string;
   modelName: string;
-  tier: string;
+  tier?: string;
   roleTag: string;
   desc: string;
   accent: string;
@@ -31,27 +31,32 @@ export interface ElementModelCard {
 
 export interface ElementCardMatrixProps {
   number?: string;
-  kicker: string;
+  kicker?: string;
   title: string;
   watermark?: string;
   cards: ElementModelCard[];
+  summaryCard?: {
+    title: string;
+    subtitle: string;
+    badge?: string;
+  };
   footerNote?: string;
 }
 
+const TILTS = [-1.6, 0.5, 1.8, -1.2];
+
 export const ElementCardMatrix: React.FC<ElementCardMatrixProps> = ({
-  number = '03',
-  kicker,
   title,
-  watermark = 'GEMINI 4  ·  MODEL MATRIX',
+  watermark = 'WINTER  ORIGINAL',
   cards,
+  summaryCard,
   footerNote,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enter = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
+  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 130 } });
 
-  // Latest active card index
   let activeIdx = -1;
   cards.forEach((card, idx) => {
     if (frame >= card.at) activeIdx = idx;
@@ -59,214 +64,245 @@ export const ElementCardMatrix: React.FC<ElementCardMatrixProps> = ({
 
   return (
     <AbsoluteFill>
-      <DarkStudioBg
-        accent={activeIdx >= 0 ? cards[activeIdx].accent : COLORS.cyan}
-        secondaryAccent={COLORS.amber}
-        watermarkText={watermark}
-      />
+      <DarkStudioBg watermarkText={watermark} />
 
       <div
         style={{
           position: 'absolute',
-          inset: '86px 88px 168px 88px',
+          inset: '86px 100px 158px 100px',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'space-between',
         }}
       >
-        <div style={{ opacity: enter }}>
-          <ChapterBadge
-            number={number}
-            kicker={kicker}
-            title={title}
-            accent={activeIdx >= 0 ? cards[activeIdx].accent : COLORS.cyan}
-          />
-        </div>
-
-        {/* Periodic-table style element cards */}
+        {/* Top punchy bright yellow tactile pill (TzFilm signature) */}
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${cards.length}, 1fr)`,
-            gap: 32,
-            flex: 1,
-            alignItems: 'center',
-            marginTop: 18,
+            opacity: enter,
+            transform: `translateY(${interpolate(enter, [0, 1], [-18, 0])}px)`,
           }}
         >
-          {cards.map((card, idx) => {
-            const col = resolveAccent(card.accent);
-            const shown = frame >= card.at;
-            const isCurrent = idx === activeIdx;
-            const s = spring({
-              frame: Math.max(0, frame - card.at),
-              fps,
-              config: { damping: 15, stiffness: 150 },
-            });
-            const breath = isCurrent ? 1 + Math.sin(frame * 0.08) * 0.008 : 1;
+          <GlassCard
+            variant="yellow"
+            style={{
+              padding: '12px 34px',
+              borderRadius: 999,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: FONT_SANS,
+                fontSize: 28,
+                fontWeight: 900,
+                color: COLORS.textDark,
+                letterSpacing: '0.02em',
+              }}
+            >
+              {title}
+            </span>
+          </GlassCard>
+        </div>
 
-            return (
-              <GlassCard
-                key={card.symbol}
-                accentBorder={isCurrent ? col : shown ? `${col}66` : 'rgba(255,255,255,0.08)'}
-                glow={isCurrent || Boolean(shown && card.recommended)}
-                style={{
-                  height: 520,
-                  padding: '28px 30px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  opacity: shown ? (isCurrent ? 1 : 0.74) * s : 0.18,
-                  transform: shown
-                    ? `translateY(${interpolate(s, [0, 1], [36, 0]) + (isCurrent ? -14 : 0)}px) scale(${(isCurrent ? 1.03 : 0.98) * breath})`
-                    : 'scale(0.96)',
-                }}
-              >
-                {/* Top row: Atomic number & Tier badge */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 34,
-                      fontWeight: 800,
-                      color: col,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {card.atomicNumber}
-                  </span>
+        {/* Center: Compact tactile periodic-table poker cards + bottom shelf */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 24,
+            width: '100%',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 44,
+              width: '100%',
+            }}
+          >
+            {cards.map((card, idx) => {
+              const col = resolveAccent(card.accent);
+              const shown = frame >= card.at;
+              const isCurrent = idx === activeIdx;
+              const s = spring({
+                frame: Math.max(0, frame - card.at),
+                fps,
+                config: { damping: 14, stiffness: 150 },
+              });
+              const tilt = TILTS[idx % TILTS.length];
+              const breath = isCurrent ? 1 + Math.sin(frame * 0.08) * 0.01 : 1;
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {card.recommended && (
-                      <span
-                        style={{
-                          padding: '5px 12px',
-                          borderRadius: 999,
-                          background: `${COLORS.emerald}26`,
-                          border: `1px solid ${COLORS.emerald}88`,
-                          fontFamily: FONT_SANS,
-                          fontSize: 13,
-                          fontWeight: 800,
-                          color: '#6EE7B7',
-                        }}
-                      >
-                        ★ 主力推荐
-                      </span>
-                    )}
-                    <span
-                      style={{
-                        padding: '5px 14px',
-                        borderRadius: 8,
-                        background: `${col}22`,
-                        border: `1px solid ${col}70`,
-                        fontFamily: FONT_MONO,
-                        fontSize: 13,
-                        fontWeight: 800,
-                        letterSpacing: '0.12em',
-                        color: col,
-                      }}
-                    >
-                      {card.tier}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Center: Giant Periodic Symbol */}
+              return (
                 <div
+                  key={card.symbol}
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    gap: 8,
-                    margin: '6px 0',
+                    gap: 18,
+                    opacity: shown ? s : 0.18,
+                    transform: shown
+                      ? `translateY(${interpolate(s, [0, 1], [34, 0]) + (isCurrent ? -10 : 0)}px) rotate(${tilt}deg) scale(${(isCurrent ? 1.05 : 0.98) * breath})`
+                      : `rotate(${tilt}deg) scale(0.95)`,
                   }}
                 >
-                  <div
+                  {/* Tactile Periodic Element Card */}
+                  <GlassCard
+                    variant="dark"
+                    accentBorder={col}
+                    glow={isCurrent || Boolean(card.recommended)}
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 148,
-                      fontWeight: 900,
-                      lineHeight: 0.95,
-                      color: col,
-                      textShadow: `0 0 46px ${col}66, 0 8px 24px rgba(0,0,0,0.6)`,
-                      letterSpacing: '-0.02em',
+                      width: 286,
+                      height: 340,
+                      padding: '20px 24px 24px 24px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
                     }}
                   >
-                    {card.symbol}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_SANS,
-                      fontSize: 28,
-                      fontWeight: 800,
-                      color: COLORS.textPrimary,
-                    }}
-                  >
-                    {card.zhName}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: COLORS.textSecondary,
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    {card.modelName}
-                  </div>
-                </div>
+                    {/* Atomic number & tier badge */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 32,
+                          fontWeight: 800,
+                          color: col,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {card.atomicNumber}
+                      </span>
+                      {card.tier && (
+                        <span
+                          style={{
+                            padding: '4px 14px',
+                            borderRadius: 999,
+                            background:
+                              card.tier === 'ULTRA' || card.recommended
+                                ? COLORS.yellow
+                                : 'rgba(255,255,255,0.12)',
+                            color:
+                              card.tier === 'ULTRA' || card.recommended
+                                ? COLORS.textDark
+                                : '#FFFFFF',
+                            fontFamily: FONT_MONO,
+                            fontSize: 13,
+                            fontWeight: 900,
+                            letterSpacing: '0.08em',
+                          }}
+                        >
+                          {card.recommended ? `★ ${card.tier}` : card.tier}
+                        </span>
+                      )}
+                    </div>
 
-                {/* Bottom: Role pill + Plain-English description */}
-                <div
-                  style={{
-                    paddingTop: 18,
-                    borderTop: '1px solid rgba(255,255,255,0.09)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                  }}
-                >
-                  <div
+                    {/* Signature Hollow Neon Tube Symbol */}
+                    <NeonTubeSymbol symbol={card.symbol} color={col} size={118} />
+
+                    {/* Chinese Element Name + Full Model Name */}
+                    <div style={{ textAlign: 'center' }}>
+                      <div
+                        style={{
+                          fontFamily: FONT_SANS,
+                          fontSize: 34,
+                          fontWeight: 900,
+                          color: '#FFFFFF',
+                          lineHeight: 1.15,
+                        }}
+                      >
+                        {card.zhName}
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 17,
+                          fontWeight: 600,
+                          color: COLORS.textSecondary,
+                          marginTop: 6,
+                        }}
+                      >
+                        {card.modelName}
+                      </div>
+                    </div>
+                  </GlassCard>
+
+                  {/* Bright tactile role block under each element card */}
+                  <GlassCard
+                    variant={card.recommended ? 'yellow' : 'light'}
                     style={{
-                      display: 'inline-block',
-                      alignSelf: 'flex-start',
-                      padding: '4px 12px',
-                      borderRadius: 8,
-                      background: `${col}1E`,
-                      fontFamily: FONT_SANS,
-                      fontSize: 16,
-                      fontWeight: 800,
-                      color: col,
+                      width: 286,
+                      padding: '14px 18px',
+                      borderRadius: 16,
+                      textAlign: 'center',
                     }}
                   >
-                    {card.roleTag}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_SANS,
-                      fontSize: 18,
-                      lineHeight: 1.5,
-                      color: COLORS.textSecondary,
-                    }}
-                  >
-                    {card.desc}
-                  </div>
+                    <div
+                      style={{
+                        fontFamily: FONT_SANS,
+                        fontSize: 21,
+                        fontWeight: 900,
+                        color: COLORS.textDark,
+                      }}
+                    >
+                      {card.roleTag}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: FONT_SANS,
+                        fontSize: 15,
+                        fontWeight: 600,
+                        color: 'rgba(20, 22, 27, 0.72)',
+                        marginTop: 4,
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      {card.desc}
+                    </div>
+                  </GlassCard>
                 </div>
-              </GlassCard>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          {/* Optional bright summary bar */}
+          {summaryCard && (
+            <GlassCard
+              variant="yellow"
+              style={{
+                padding: '12px 30px',
+                borderRadius: 16,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+              }}
+            >
+              <span style={{ fontFamily: FONT_SANS, fontSize: 22, fontWeight: 900, color: COLORS.textDark }}>
+                {summaryCard.title}
+              </span>
+              <span style={{ fontFamily: FONT_SANS, fontSize: 18, fontWeight: 700, color: 'rgba(20,22,27,0.75)' }}>
+                {summaryCard.subtitle}
+              </span>
+            </GlassCard>
+          )}
         </div>
 
+        {/* Crisp minimal magazine footnote bottom-right */}
         {footerNote && (
           <div
             style={{
-              textAlign: 'center',
+              alignSelf: 'flex-end',
               fontFamily: FONT_MONO,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: 700,
-              color: COLORS.textMuted,
-              letterSpacing: '0.08em',
+              color: 'rgba(255,255,255,0.48)',
+              letterSpacing: '0.1em',
             }}
           >
             {footerNote}

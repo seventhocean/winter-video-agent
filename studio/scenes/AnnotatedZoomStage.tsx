@@ -10,7 +10,6 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
-  ChapterBadge,
   COLORS,
   DarkStudioBg,
   FONT_MONO,
@@ -33,7 +32,7 @@ export interface ZoomCalloutBox {
 
 export interface AnnotatedZoomStageProps {
   number?: string;
-  kicker: string;
+  kicker?: string;
   title: string;
   watermark?: string;
   mediaSrc: string;
@@ -59,14 +58,12 @@ export interface AnnotatedZoomStageProps {
 }
 
 export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
-  number = '04',
-  kicker,
   title,
-  watermark = 'INTERFACE DEEP DIVE  ·  SPOTLIGHT',
+  watermark = 'WINTER  ORIGINAL',
   mediaSrc,
   mediaType = 'image',
-  windowTitle = 'ANTIGRAVITY UI',
-  accent = 'cyan',
+  windowTitle = 'Antigravity',
+  accent = 'yellow',
   fit = 'contain',
   privacyBlurLeftPct = 0,
   callouts = [],
@@ -77,18 +74,17 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const c = resolveAccent(accent);
-  const enter = spring({ frame, fps, config: { damping: 18, stiffness: 125 } });
+  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 130 } });
 
   const hasRightCol = Boolean(scaleMeter) || sideNotes.length > 0;
   const gridCols = scaleMeter
     ? sideNotes.length > 0
-      ? '1fr 84px 430px'
+      ? '1.05fr 84px 440px'
       : '1fr 110px'
     : sideNotes.length > 0
-      ? '1.15fr 0.85fr'
+      ? '1.18fr 0.82fr'
       : '1fr';
 
-  // Optional context bar compression progress
   const compAt = contextBar?.compressAt ?? 9999;
   const compScale =
     contextBar && frame >= compAt
@@ -100,20 +96,32 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
 
   return (
     <AbsoluteFill>
-      <DarkStudioBg accent={c} secondaryAccent={COLORS.emerald} watermarkText={watermark} />
+      <DarkStudioBg watermarkText={watermark} />
 
       <div
         style={{
           position: 'absolute',
-          inset: '82px 80px 160px 80px',
+          inset: '84px 82px 158px 82px',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 20,
+          gap: 18,
         }}
       >
+        {/* Clean Bright Pill Title */}
         <div style={{ opacity: enter }}>
-          <ChapterBadge number={number} kicker={kicker} title={title} accent={c} />
+          <GlassCard
+            variant="yellow"
+            style={{
+              padding: '10px 30px',
+              borderRadius: 999,
+            }}
+          >
+            <span style={{ fontFamily: FONT_SANS, fontSize: 25, fontWeight: 900, color: COLORS.textDark }}>
+              {title}
+            </span>
+          </GlassCard>
         </div>
 
         <div
@@ -122,43 +130,43 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
             gridTemplateColumns: gridCols,
             gap: 28,
             alignItems: 'center',
+            width: '100%',
             flex: 1,
           }}
         >
-          {/* Media Stage with Spotlight Boxes */}
+          {/* Bright White Mac Frame around Media (brightens the whole composition!) */}
           <GlassCard
-            accentBorder={`${c}66`}
-            glow
+            variant="light"
             style={{
-              height: contextBar ? 495 : 590,
+              height: contextBar ? 470 : 565,
               display: 'flex',
               flexDirection: 'column',
               opacity: enter,
-              transform: `translateY(${interpolate(enter, [0, 1], [26, 0])}px)`,
+              transform: `translateY(${interpolate(enter, [0, 1], [24, 0])}px) rotate(-0.7deg)`,
             }}
           >
             <div
               style={{
-                padding: '12px 20px',
-                background: 'rgba(255,255,255,0.04)',
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                padding: '11px 18px',
+                background: '#F3F4F6',
+                borderBottom: '1px solid #E5E7EB',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
               }}
             >
-              <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FF5F57' }} />
-                <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FEBC2E' }} />
-                <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#28C840' }} />
+              <div style={{ display: 'flex', gap: 7 }}>
+                <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#FF5F57' }} />
+                <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#FEBC2E' }} />
+                <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#28C840' }} />
               </div>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: COLORS.textSecondary }}>
+              <span style={{ fontFamily: FONT_SANS, fontSize: 16, fontWeight: 800, color: COLORS.textDark }}>
                 {windowTitle}
               </span>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 12, color: COLORS.emerald }}>● FOCUS</span>
+              <div style={{ width: 46 }} />
             </div>
 
-            <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#07090F' }}>
+            <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#111318' }}>
               {mediaType === 'video' ? (
                 <OffthreadVideo
                   src={staticFile(mediaSrc)}
@@ -172,7 +180,6 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                 />
               )}
 
-              {/* Optional left-sidebar privacy blur */}
               {privacyBlurLeftPct > 0 && (
                 <div
                   style={{
@@ -181,14 +188,14 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                     top: 0,
                     bottom: 0,
                     width: `${privacyBlurLeftPct}%`,
-                    background: 'rgba(8, 10, 15, 0.56)',
+                    background: 'rgba(20, 22, 28, 0.55)',
                     backdropFilter: 'blur(14px)',
                     pointerEvents: 'none',
                   }}
                 />
               )}
 
-              {/* Spotlight Callout Frames */}
+              {/* Crisp Highlight Boxes */}
               {callouts.map((box, idx) => {
                 const active = frame >= box.from && (box.to === undefined || frame < box.to);
                 if (!active) return null;
@@ -207,12 +214,12 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                       top: `${box.y}%`,
                       width: `${box.w}%`,
                       height: `${box.h}%`,
-                      borderRadius: 12,
+                      borderRadius: 10,
                       border: `3px solid ${bc}`,
-                      background: `${bc}18`,
-                      boxShadow: `0 0 28px ${bc}66, inset 0 0 18px ${bc}24`,
+                      background: `${bc}24`,
+                      boxShadow: `0 0 20px ${bc}66`,
                       opacity: s,
-                      transform: `scale(${interpolate(s, [0, 1], [1.06, 1])})`,
+                      transform: `scale(${interpolate(s, [0, 1], [1.05, 1])})`,
                       pointerEvents: 'none',
                     }}
                   >
@@ -224,12 +231,12 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                         padding: '3px 12px',
                         borderRadius: 7,
                         background: bc,
-                        color: '#061018',
+                        color: COLORS.textDark,
                         fontFamily: FONT_SANS,
                         fontSize: 13,
                         fontWeight: 900,
                         whiteSpace: 'nowrap',
-                        boxShadow: `0 6px 18px ${bc}66`,
+                        boxShadow: '0 6px 14px rgba(0,0,0,0.35)',
                       }}
                     >
                       {box.label}
@@ -240,11 +247,11 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
             </div>
           </GlassCard>
 
-          {/* Optional Vertical Semantic Scale Meter (e.g. 最严 ↑ — ↓ 最松) */}
+          {/* Clean Vertical Scale Meter */}
           {scaleMeter && (
             <div
               style={{
-                height: 480,
+                height: 450,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -254,10 +261,13 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
             >
               <span
                 style={{
+                  padding: '5px 14px',
+                  borderRadius: 999,
+                  background: COLORS.yellow,
                   fontFamily: FONT_SANS,
-                  fontSize: 18,
+                  fontSize: 16,
                   fontWeight: 900,
-                  color: resolveAccent(scaleMeter.topColor || 'emerald'),
+                  color: COLORS.textDark,
                 }}
               >
                 {scaleMeter.topLabel}
@@ -268,16 +278,18 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                   flex: 1,
                   margin: '14px 0',
                   borderRadius: 99,
-                  background: `linear-gradient(180deg, ${resolveAccent(scaleMeter.topColor || 'emerald')}, ${COLORS.cyan}, ${resolveAccent(scaleMeter.bottomColor || 'rose')})`,
-                  boxShadow: `0 0 18px ${c}55`,
+                  background: `linear-gradient(180deg, ${COLORS.yellow}, ${COLORS.cyan}, ${COLORS.coral})`,
                 }}
               />
               <span
                 style={{
+                  padding: '5px 14px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.14)',
                   fontFamily: FONT_SANS,
-                  fontSize: 18,
-                  fontWeight: 900,
-                  color: resolveAccent(scaleMeter.bottomColor || 'rose'),
+                  fontSize: 16,
+                  fontWeight: 800,
+                  color: '#FFFFFF',
                 }}
               >
                 {scaleMeter.bottomLabel}
@@ -285,37 +297,42 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
             </div>
           )}
 
-          {/* Optional Side Explanation Cards */}
+          {/* Bright White Tactile Side Cards (high-contrast editorial pop!) */}
           {hasRightCol && sideNotes.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
               {sideNotes.map((note, idx) => {
-                const col = resolveAccent(note.color || accent);
                 const visible = frame >= note.at;
                 const s = spring({
                   frame: Math.max(0, frame - note.at),
                   fps,
-                  config: { damping: 16, stiffness: 155 },
+                  config: { damping: 15, stiffness: 155 },
                 });
+                const isFirst = idx === 0;
                 return (
                   <GlassCard
                     key={`${note.title}-${idx}`}
-                    accentBorder={visible ? `${col}77` : 'rgba(255,255,255,0.08)'}
-                    glow={visible}
+                    variant={isFirst ? 'yellow' : 'light'}
                     style={{
-                      padding: '22px 26px',
+                      padding: '24px 28px',
                       opacity: visible ? s : 0.2,
-                      transform: visible ? `translateX(${interpolate(s, [0, 1], [28, 0])}px)` : 'none',
+                      transform: visible
+                        ? `translateX(${interpolate(s, [0, 1], [28, 0])}px) rotate(${idx % 2 === 0 ? 1.1 : -0.8}deg)`
+                        : 'none',
                     }}
                   >
                     {note.badge && (
                       <div
                         style={{
+                          display: 'inline-block',
+                          padding: '3px 10px',
+                          borderRadius: 6,
+                          background: isFirst ? 'rgba(20,22,27,0.12)' : '#FEF08A',
                           fontFamily: FONT_MONO,
                           fontSize: 12,
-                          fontWeight: 800,
-                          color: col,
-                          letterSpacing: '0.14em',
-                          marginBottom: 6,
+                          fontWeight: 900,
+                          color: COLORS.textDark,
+                          letterSpacing: '0.08em',
+                          marginBottom: 10,
                         }}
                       >
                         {note.badge}
@@ -324,9 +341,9 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                     <div
                       style={{
                         fontFamily: FONT_SANS,
-                        fontSize: 24,
-                        fontWeight: 800,
-                        color: COLORS.textPrimary,
+                        fontSize: 27,
+                        fontWeight: 900,
+                        color: COLORS.textDark,
                       }}
                     >
                       {note.title}
@@ -335,9 +352,10 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                       style={{
                         fontFamily: FONT_SANS,
                         fontSize: 18,
+                        fontWeight: 600,
                         lineHeight: 1.5,
-                        color: COLORS.textSecondary,
-                        marginTop: 6,
+                        color: 'rgba(20, 22, 27, 0.78)',
+                        marginTop: 8,
                       }}
                     >
                       {note.desc}
@@ -349,22 +367,25 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
           )}
         </div>
 
-        {/* Optional Context Window Compression Bar (homage to TzFilm 256K bar for /compact) */}
+        {/* Bright Tactile Context Compression Bar */}
         {contextBar && (
           <GlassCard
-            accentBorder={frame >= compAt ? 'rgba(16,185,129,0.6)' : 'rgba(244,63,94,0.45)'}
-            style={{ padding: '16px 24px', borderRadius: 14 }}
+            variant="light"
+            style={{ width: '100%', padding: '16px 26px', borderRadius: 16 }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 14, fontWeight: 800, color: COLORS.textPrimary }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span style={{ fontFamily: FONT_MONO, fontSize: 15, fontWeight: 900, color: COLORS.textDark }}>
                 {contextBar.label}
               </span>
               <span
                 style={{
-                  fontFamily: FONT_MONO,
+                  padding: '4px 14px',
+                  borderRadius: 999,
+                  background: frame >= compAt ? COLORS.yellow : '#FEE2E2',
+                  fontFamily: FONT_SANS,
                   fontSize: 14,
-                  fontWeight: 800,
-                  color: frame >= compAt ? COLORS.emerald : COLORS.rose,
+                  fontWeight: 900,
+                  color: frame >= compAt ? COLORS.textDark : '#B91C1C',
                 }}
               >
                 {frame >= compAt ? '✓ /compact 压缩完成 · 省额度提速' : contextBar.thresholdText}
@@ -372,9 +393,9 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
             </div>
             <div
               style={{
-                height: 28,
-                borderRadius: 8,
-                background: 'rgba(255,255,255,0.06)',
+                height: 30,
+                borderRadius: 9,
+                background: '#E5E7EB',
                 overflow: 'hidden',
                 display: 'flex',
                 gap: 4,
@@ -393,9 +414,9 @@ export const AnnotatedZoomStage: React.FC<AnnotatedZoomStageProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontFamily: FONT_SANS,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#061018',
+                    fontSize: 13,
+                    fontWeight: 900,
+                    color: COLORS.textDark,
                     overflow: 'hidden',
                     whiteSpace: 'nowrap',
                   }}
