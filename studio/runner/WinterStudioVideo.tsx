@@ -17,10 +17,13 @@ import {
   SubtitleHighlight,
   TransitionStyle,
 } from '../design-system';
+import { AnnotatedZoomStage } from '../scenes/AnnotatedZoomStage';
+import { BeforeAfterSplit } from '../scenes/BeforeAfterSplit';
 import { BehindPersonTitle } from '../scenes/BehindPersonTitle';
 import { BrollStage } from '../scenes/BrollStage';
 import { CornerHud } from '../scenes/CornerHud';
 import { DualCompareScene } from '../scenes/DualCompareScene';
+import { ElementCardMatrix } from '../scenes/ElementCardMatrix';
 import { GlobalNetworkNode } from '../scenes/GlobalNetworkNode';
 import { HardwareBreakdown } from '../scenes/HardwareBreakdown';
 import { MetricBarCompare } from '../scenes/MetricBarCompare';
@@ -28,6 +31,7 @@ import { SeriesTitleCard } from '../scenes/SeriesTitleCard';
 import { SpeakerOverlay } from '../scenes/SpeakerOverlay';
 import { TableSpotlight } from '../scenes/TableSpotlight';
 import { TimelineFlow } from '../scenes/TimelineFlow';
+import { ChapterBarItem, TopChapterBar } from '../scenes/TopChapterBar';
 
 export interface TimelineSegment {
   type:
@@ -41,7 +45,11 @@ export interface TimelineSegment {
     | 'broll-stage'
     | 'speaker-overlay'
     | 'table-spotlight'
-    | 'timeline-flow';
+    | 'timeline-flow'
+    | 'element-card-matrix'
+    | 'before-after-split'
+    | 'annotated-zoom-stage'
+    | 'top-chapter-bar';
   from: number;
   duration: number;
   transition?: TransitionStyle;
@@ -67,15 +75,16 @@ export interface TimelineConfig {
   width: number;
   height: number;
   durationInFrames: number;
-  sourceVideo: string;
+  sourceVideo?: string;
   bgm?: TimelineBgm | null;
+  chapterBar?: { items: ChapterBarItem[]; accent?: string } | null;
   subtitleHighlights?: SubtitleHighlight[];
   segments: TimelineSegment[];
   subtitles: SubtitleCue[];
   sfx: TimelineSfx[];
 }
 
-function renderSegment(seg: TimelineSegment, sourceVideo: string): React.ReactNode {
+function renderSegment(seg: TimelineSegment, sourceVideo?: string): React.ReactNode {
   switch (seg.type) {
     case 'behind-person-title':
       return <BehindPersonTitle {...(seg.props as any)} />;
@@ -96,7 +105,7 @@ function renderSegment(seg: TimelineSegment, sourceVideo: string): React.ReactNo
     case 'speaker-overlay':
       return (
         <SpeakerOverlay
-          sourceVideo={sourceVideo}
+          sourceVideo={sourceVideo || 'assets/source.mp4'}
           startFromFrame={seg.from}
           {...(seg.props as any)}
         />
@@ -105,6 +114,14 @@ function renderSegment(seg: TimelineSegment, sourceVideo: string): React.ReactNo
       return <TableSpotlight {...(seg.props as any)} />;
     case 'timeline-flow':
       return <TimelineFlow {...(seg.props as any)} />;
+    case 'element-card-matrix':
+      return <ElementCardMatrix {...(seg.props as any)} />;
+    case 'before-after-split':
+      return <BeforeAfterSplit {...(seg.props as any)} />;
+    case 'annotated-zoom-stage':
+      return <AnnotatedZoomStage {...(seg.props as any)} />;
+    case 'top-chapter-bar':
+      return <TopChapterBar {...(seg.props as any)} />;
     default:
       return null;
   }
@@ -122,8 +139,10 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
-      {/* Continuous Master Audio */}
-      <Audio src={staticFile(timeline.sourceVideo)} volume={1.0} />
+      {/* Continuous Master Audio (optional so pure-MG pre-production previews also work) */}
+      {timeline.sourceVideo && (
+        <Audio src={staticFile(timeline.sourceVideo)} volume={1.0} />
+      )}
 
       {/* Optional Real BGM Track with Auto-Loop, Fade In/Out, and Voice Ducking */}
       {bgm?.src && (
@@ -151,18 +170,20 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
       )}
 
       {/* Clean Talking Head Base Layer (ZERO half-screen dark mask!) */}
-      <AbsoluteFill style={{ overflow: 'hidden' }}>
-        <OffthreadVideo
-          src={staticFile(timeline.sourceVideo)}
-          muted
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            transform: `scale(${subtleScale})`,
-          }}
-        />
-      </AbsoluteFill>
+      {timeline.sourceVideo && (
+        <AbsoluteFill style={{ overflow: 'hidden' }}>
+          <OffthreadVideo
+            src={staticFile(timeline.sourceVideo)}
+            muted
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              transform: `scale(${subtleScale})`,
+            }}
+          />
+        </AbsoluteFill>
+      )}
 
       {/* Visual Segments (with optional transition wrappers) */}
       {timeline.segments.map((seg, idx) => {
@@ -181,6 +202,14 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
           </Sequence>
         );
       })}
+
+      {/* Optional Persistent Top Chapter Progress Breadcrumb */}
+      {timeline.chapterBar && timeline.chapterBar.items.length > 0 && (
+        <TopChapterBar
+          items={timeline.chapterBar.items}
+          accent={timeline.chapterBar.accent}
+        />
+      )}
 
       {/* Clean Cinema Subtitles with Global A/B Keyword Highlights */}
       <CinemaSubtitles

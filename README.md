@@ -6,7 +6,7 @@
 
 - **[studio/](studio/)**：统一的 Remotion 视觉设计系统与数据驱动场景库
   - `design-system/`：微纹动态粒子暗色舞台 `DarkStudioBg`、高光发丝玻璃卡片 `GlassCard`、双语章节眉标 `ChapterBadge`、4 种转场特效 `SceneTransition`（`scan-sweep` / `slide-push` / `zoom-blur` / `fade`）、支持全局 A/B 关键词同色高亮的电影双语字幕 `CinemaSubtitles`。
-  - `scenes/`：11 大可复用场景积木——`behind-person-title`（零遮罩人像抠像背后大字）、`speaker-overlay`（圆形 PIP / 右下角无框人像抠像 / 左右分屏 Tips 卡片）、`table-spotlight`（多列表格列聚光灯高亮）、`timeline-flow`（横向流程时间轴）、`corner-hud`（角落胶囊 / 顶部路线图）、`dual-compare`（双端对照 / 痛点砸章）、`series-title`（电影级系列片头）、`global-node`（全球脉冲节点）、`hardware-breakdown`（双风扇机箱硬件拆解与外设划除）、`metric-bar-compare`（大倍数性能对比柱状图）、`broll-stage`（3D 精装真实录屏 / 截图舞台）。
+  - `scenes/`：15 大可复用场景积木——`element-card-matrix`（元素周期表模型矩阵）、`before-after-split`（双窗前后对比与隐私模糊）、`annotated-zoom-stage`（界面聚光框 + 语义标尺 + 上下文压缩条）、`top-chapter-bar`（顶置章节进度条）、`behind-person-title`（零遮罩人像抠像背后大字）、`speaker-overlay`（四角圆形 PIP / 无框人像抠像 / 左右分屏 Tips）、`table-spotlight`（多列表格列聚光灯）、`timeline-flow`（横向流程时间轴）、`corner-hud`、`dual-compare`、`series-title`、`global-node`、`hardware-breakdown`、`metric-bar-compare`、`broll-stage`。
   - `audio/`：9 种标准化轻量 SFX 音效映射 + 真实 BGM 自动循环、淡入淡出与人声闪避（Ducking）。
   - `runner/`：读取外部项目 `timeline.json` 直接渲染 1080p 30fps 成片。
 - **[tools/](tools/)**：零重型依赖的媒体预处理与外部项目 CLI

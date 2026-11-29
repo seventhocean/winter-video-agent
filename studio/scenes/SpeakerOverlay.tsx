@@ -22,7 +22,7 @@ export interface SpeakerOverlayProps {
   mode: 'circle-pip' | 'cutout-corner' | 'split-card';
   sourceVideo?: string;
   startFromFrame?: number;
-  position?: 'bottom-left' | 'bottom-right';
+  position?: 'bottom-left' | 'bottom-right' | 'top-right' | 'top-left';
   size?: number;
   accent?: string;
   label?: string;
@@ -62,14 +62,15 @@ export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
   });
 
   if (mode === 'circle-pip') {
-    const isLeft = position === 'bottom-left';
+    const isLeft = position === 'bottom-left' || position === 'top-left';
+    const isTop = position === 'top-right' || position === 'top-left';
     return (
       <div
         style={{
           position: 'absolute',
-          bottom: 136,
-          ...(isLeft ? { left: 68 } : { right: 68 }),
-          zIndex: 42,
+          ...(isTop ? { top: 44 } : { bottom: 136 }),
+          ...(isLeft ? { left: 60 } : { right: 60 }),
+          zIndex: 46,
           opacity: enter * exit,
           transform: `scale(${interpolate(enter, [0, 1], [0.72, 1])})`,
           display: 'flex',

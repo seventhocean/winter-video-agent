@@ -27,7 +27,7 @@
 
 ## 目录职责
 
-- `studio/`：Remotion 视觉设计系统（`design-system/`）、11 个高质感通用场景库（`scenes/`）、SFX 映射（`audio/`）与统一数据驱动入口（`runner/`）。
+- `studio/`：Remotion 视觉设计系统（`design-system/`）、15 个高质感通用场景库（`scenes/`）、SFX 映射（`audio/`）与统一数据驱动入口（`runner/`）。
 - `tools/`：确定性工具箱（`cli.py`、`matte.swift` Vision 人像抠像、`color_match.py` 参考图调色、`roughcut.py` 波形气口粗剪、`transcribe.py`）。
 - `workflows/`：`product-promo/` 与 `knowledge-explainer/` 独立流程入口。
 - `skills/winter-video-agent/`：Agent 制作指南与各流程参考。
