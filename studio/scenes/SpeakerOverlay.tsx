@@ -12,6 +12,7 @@ import {
 import {
   COLORS,
   DarkStudioBg,
+  fitBoxToAspect,
   FONT_MONO,
   FONT_SANS,
   GlassCard,
@@ -40,6 +41,8 @@ export interface SpeakerOverlayProps {
   footerNote?: string;
   rightImage?: string;
   rightImageTitle?: string;
+  /** Natural width/height ratio of rightImage (auto-injected by tools/cli.py). */
+  rightImageAspect?: number;
 }
 
 export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
@@ -62,6 +65,7 @@ export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
   footerNote,
   rightImage,
   rightImageTitle,
+  rightImageAspect,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -174,24 +178,49 @@ export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
     );
   }
 
-  // Split-card layout: Left rounded talking-head window + Right clean tactile card OR vertical cheatsheet image
+  // Split-card layout: Left rounded talking-head window + Right clean tactile card OR exact-aspect image
+  const RIGHT_HEADER_H = 52;
+  const splitMaxH = 824;
+  const splitUsableW = 1756;
+  const rightVp = rightImage
+    ? fitBoxToAspect(820, splitMaxH - RIGHT_HEADER_H, rightImageAspect || 0.72)
+    : null;
+  const rightCardW = rightVp ? rightVp.width : 0;
+  const rightCardH = rightVp ? rightVp.height + RIGHT_HEADER_H : splitMaxH;
+  const leftCardW = rightVp
+    ? Math.min(1160, Math.max(760, splitUsableW - 36 - rightCardW))
+    : 0;
+
   return (
     <AbsoluteFill style={{ opacity: exit }}>
       <DarkStudioBg watermarkText="WINTER  ORIGINAL" />
       <div
-        style={{
-          position: 'absolute',
-          inset: '82px 84px 160px 84px',
-          display: 'grid',
-          gridTemplateColumns: rightImage ? '1.15fr 0.85fr' : '1.08fr 0.92fr',
-          gap: 36,
-          alignItems: 'stretch',
-        }}
+        style={
+          rightImage && rightVp
+            ? {
+                position: 'absolute',
+                inset: '78px 82px 172px 82px',
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 36,
+              }
+            : {
+                position: 'absolute',
+                inset: '78px 82px 172px 82px',
+                display: 'grid',
+                gridTemplateColumns: '1.08fr 0.92fr',
+                gap: 36,
+                alignItems: 'stretch',
+              }
+        }
       >
         {/* Left: Crisp Rounded Talking-Head Frame */}
         <GlassCard
           variant="light"
           style={{
+            ...(rightImage && rightVp ? { width: leftCardW, height: rightCardH, flexShrink: 0 } : {}),
             padding: 8,
             opacity: enter,
             transform: `translateX(${interpolate(enter, [0, 1], [-44, 0])}px) rotate(-0.7deg)`,
@@ -228,39 +257,56 @@ export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
           </div>
         </GlassCard>
 
-        {/* Right: Either tall vertical image showcase (e.g. outro cheatsheet) OR tactile Tips Card */}
-        {rightImage ? (
+        {/* Right: Exact-aspect image showcase (zero pillarbox/letterbox!) OR tactile Tips Card */}
+        {rightImage && rightVp ? (
           <GlassCard
             variant="light"
             style={{
+              width: rightCardW,
+              height: rightCardH,
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
               opacity: enter,
-              transform: `translateX(${interpolate(enter, [0, 1], [44, 0])}px) rotate(0.9deg)`,
+              transform: `translateX(${interpolate(enter, [0, 1], [44, 0])}px) rotate(0.8deg)`,
             }}
           >
             <div
               style={{
-                padding: '12px 20px',
+                height: RIGHT_HEADER_H,
+                flexShrink: 0,
+                padding: '0 18px',
                 background: COLORS.yellow,
                 borderBottom: '1px solid rgba(20,22,27,0.1)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                gap: 10,
               }}
             >
-              <span style={{ fontFamily: FONT_SANS, fontSize: 19, fontWeight: 900, color: COLORS.textDark }}>
+              <span
+                style={{
+                  fontFamily: FONT_SANS,
+                  fontSize: 18,
+                  fontWeight: 900,
+                  color: COLORS.textDark,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {rightImageTitle || cardTitle || '建议截图收藏'}
               </span>
               <span
                 style={{
-                  padding: '3px 12px',
+                  padding: '3px 11px',
                   borderRadius: 999,
                   background: 'rgba(20,22,27,0.14)',
                   fontFamily: FONT_MONO,
                   fontSize: 12,
                   fontWeight: 900,
                   color: COLORS.textDark,
+                  flexShrink: 0,
                 }}
               >
                 {cardBadge}
@@ -268,13 +314,13 @@ export const SpeakerOverlay: React.FC<SpeakerOverlayProps> = ({
             </div>
             <div
               style={{
-                flex: 1,
+                width: rightVp.width,
+                height: rightVp.height,
                 background: '#0A0F1A',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                padding: 4,
               }}
             >
               <Img

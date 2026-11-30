@@ -38,6 +38,31 @@ export function resolveAccent(name?: string): string {
 }
 
 /**
+ * Compute an exact aspect-ratio-matched box (width x height) that fits inside
+ * (maxW x maxH) with zero letterboxing, zero pillarboxing, and zero cropping.
+ */
+export function fitBoxToAspect(
+  maxW: number,
+  maxH: number,
+  aspect?: number,
+  minW = 200,
+  minH = 140,
+): { width: number; height: number } {
+  if (!aspect || !Number.isFinite(aspect) || aspect <= 0) {
+    return { width: Math.round(maxW), height: Math.round(maxH) };
+  }
+  const safeAspect = Math.min(5.0, Math.max(0.32, aspect));
+  if (maxW / maxH > safeAspect) {
+    const height = Math.max(minH, Math.round(maxH));
+    const width = Math.min(Math.round(maxW), Math.max(minW, Math.round(height * safeAspect)));
+    return { width, height };
+  }
+  const width = Math.max(minW, Math.round(maxW));
+  const height = Math.min(Math.round(maxH), Math.max(minH, Math.round(width / safeAspect)));
+  return { width, height };
+}
+
+/**
  * Bright neutral charcoal studio background with soft depth-of-field horizontal typography watermark.
  * Zero dark-tech dot grids, zero heavy gloomy vignette, zero sci-fi floating particles.
  */

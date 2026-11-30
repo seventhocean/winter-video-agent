@@ -26,8 +26,13 @@ description: Winter Video Agent v2.1 制作入口。融合柱子哥电影质感�
      - **背后巨幅大字**：Apple Silicon Vision 抠像（`behind-person-title`），让大字穿插在人物头肩背后。
      - **全屏 MG + 圆形画中画 / 右下角无框人像抠像**：通过 `speaker-overlay`（`circle-pip` 或 `cutout-corner`），让真人口播无缝叠在全屏深色 MG 上，保持陪伴感不“断人”。
      - **左右分屏精装卡片**：`speaker-overlay`（`split-card`），左圆角口播 + 右高亮 Tips/要点卡片。
-3. **硬性视觉纪律**：
+3. **硬性视觉与构图纪律（零裁切 · 零黑边 · 零无效留白）**：
    - **底部 170px 绝对字幕安全区**：任何卡片、画中画、装饰严禁压进底部 `y >= 910` 字幕带。
+   - **素材原比例严格贴合（杜绝「显示不全」与「黑边/大片空白」）**：
+     - 所有带截图/录屏的场景（`annotated-zoom-stage`、`before-after-split`、`broll-stage`、`speaker-overlay` 竖图）均内置 `mediaAspect` 自适应窗口引擎，由 `tools/cli.py` 自动探测素材真实宽高比注入；**UI 截图/录屏一律默认 `fit: "contain"`**（窗口本身严丝合缝贴合图片比例，100% 展示无裁切、窗口内零黑边；严禁对 UI 截图滥用 `fit: "cover"` 切掉左侧或边缘！）。
+     - **竖图/方图信息密度平衡**：当图片宽高比 `< 1.25`（如菜单列表、权限弹窗、竖版对比图）时，右侧严禁只放 1 张孤零零的小卡片留大片黑底，必须配 **2–3 张结构化 `sideNotes` 卡片**（或配 `scaleMeter`）使左右视觉重量均衡。
+     - **超宽横条自动上下排布**：当截图宽高比 `>= 2.25`（如宽条命令栏）且带 `sideNotes` 时，窗口自动宽幅置顶 + 卡片在下方横向平铺，保证小字清晰且无上下大黑边。
+     - **精准像素百分比聚光框**：`callouts` 的 `x, y, w, h`（`0..100`）均严格对应图片自身真实像素区域（0%=左/顶边，100%=右/底边），不再受黑边偏移影响。
    - **全片至少 3 种转场**（`scan-sweep` / `slide-push` / `zoom-blur` / `fade`），同一种不连用 3 次。
    - **全局 A/B 核心词同色高亮**：通过 `timeline.subtitleHighlights` 固定全片 2 个核心概念的强调色，字幕与画面同色呼应；连续字幕无缝衔接不闪烁。
    - **480 宽手机读字自检**：关键文字在 1920 宽下保持清晰可读，每次渲染同步检查 `*-mobile-480w.jpg`。
@@ -82,12 +87,14 @@ python3 -B tools/cli.py init /Users/winter/Movies/WinterVideoAgentProjects/<proj
 python3 -B tools/cli.py matte <project> --id <seg_id> --start <sec> --duration <sec> --scale 720
 ```
 
-### 5. 单帧快查 → 全片渲染 → 双图质检
+### 5. 构图审查 → 单帧快查 → 全片渲染（支持 `--4k` 与分块容错）→ 双图质检
 ```bash
+python3 -B tools/cli.py audit <project>
 python3 -B tools/cli.py preview <project> --frame <N>
-python3 -B tools/cli.py render <project>
+# 1080p 快速出片，或加 --4k --chunk-frames 2500 导出真 4K 超清成片（自动断点续跑）
+python3 -B tools/cli.py render <project> [--4k --chunk-frames 2500]
 ```
-渲染自动生成 `out/final-contact-sheet.jpg`（4×3 全片扫片）与 `out/final-mobile-480w.jpg`（手机竖屏 480 宽读字检查图）。交付前必须目视检查这两张图。
+渲染前必须先过 `audit` 排查裁切风险与右侧留白，并用 `preview` 目视复核带图关键帧；渲染自动生成 `out/final-contact-sheet.jpg`（4×3 全片扫片）与 `out/final-mobile-480w.jpg`（手机竖屏 480 宽读字检查图）。交付前必须目视检查这两张图（重点核对图片是否完整无裁切、窗口内是否零黑边、画面无大片无效留白）。
 
 ### 6. 时间码精准反馈迭代（省 Token）
 多轮修改时，按 `[时间码 | 画面问题 | 局部/全局]` 记录修改清单，直接修改对应区间并用 `preview --frame <N>` 局部复核，不反复重看整片。

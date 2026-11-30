@@ -20,14 +20,15 @@
 
 制作或续作口播视频时，必须先读取 `skills/winter-video-agent/SKILL.md`：
 
-- **统一 16:9 输出（1920×1080, 30fps）**：4:3 原片通过 `tools/cli.py init` 自动裁切为干净 16:9 构图并裁掉原片底部旧字幕；支持 `--color-ref` 一键复刻参考图色调。
+- **统一 16:9 输出（默认 1080p，支持 `--4k` 真 3840×2160 超清导出）**：4:3 原片通过 `tools/cli.py init` 自动裁切为干净 16:9 构图并裁掉原片底部旧字幕；支持 `--color-ref` 一键复刻参考图色调。
 - **拒绝半屏黑遮罩与亮墙裸字**：口播画面保持 100% 自然透亮；强调段用**人像前景抠像背后大字**，信息密集段**果断切全屏深色 MG 或 3D 精装录屏舞台**，并可按需叠放**圆形画中画或右下角无框抠像口播**。
+- **素材原比例严丝合缝贴合（零裁切 · 零黑边 · 零无效留白）**：带图/录屏场景由 `tools/cli.py` 自动探测并注入 `mediaAspect`，窗口按真实比例贴合；UI 截图一律默认 `fit: "contain"` 不切边缘，竖图/方图右侧配 2–3 张 `sideNotes` 均衡视觉重量，渲染前先过 `tools/cli.py audit`。
 - **底部 170px 字幕安全区 & 480 宽可读性**：任何画面元素不得压进底部字幕带；交付前必须目视检查 `tools/cli.py render` 自动生成的 4×3 扫片图与 480 宽手机读字图。
 - **黄金前 30 秒优先 & 时间码精准迭代**：长视频先打磨前 30 秒验证调性，再铺全片；修改按时间码局部定位，减少冗余返工。
 
 ## 目录职责
 
-- `studio/`：Remotion 视觉设计系统（`design-system/`）、15 个高质感通用场景库（`scenes/`）、SFX 映射（`audio/`）与统一数据驱动入口（`runner/`）。
+- `studio/`：Remotion 视觉设计系统（`design-system/`）、17 个高质感通用场景库（`scenes/`）、SFX 映射（`audio/`）与统一数据驱动入口（`runner/`）。
 - `tools/`：确定性工具箱（`cli.py`、`matte.swift` Vision 人像抠像、`color_match.py` 参考图调色、`roughcut.py` 波形气口粗剪、`transcribe.py`）。
 - `workflows/`：`product-promo/` 与 `knowledge-explainer/` 独立流程入口。
 - `skills/winter-video-agent/`：Agent 制作指南与各流程参考。

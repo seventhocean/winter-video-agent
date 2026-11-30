@@ -13,6 +13,7 @@ import {
   ChapterBadge,
   COLORS,
   DarkStudioBg,
+  fitBoxToAspect,
   FONT_MONO,
   FONT_SANS,
   GlassCard,
@@ -21,23 +22,36 @@ import {
 
 export interface BrollStageProps {
   number?: string;
-  kicker: string;
+  kicker?: string;
   title: string;
+  watermark?: string;
   mediaSrc: string;
   mediaType: 'video' | 'image';
+  /** Natural media width/height ratio (auto-injected by tools/cli.py). */
+  mediaAspect?: number;
+  fit?: 'contain' | 'cover';
+  objectPosition?: string;
+  playbackRate?: number;
   windowTitle?: string;
   accent?: string;
   notes?: { label: string; sub: string; at: number }[];
 }
 
+const TITLEBAR_H = 44;
+
 export const BrollStage: React.FC<BrollStageProps> = ({
   number = '02',
   kicker,
   title,
+  watermark = 'WINTER  ORIGINAL',
   mediaSrc,
   mediaType,
+  mediaAspect,
+  fit = 'contain',
+  objectPosition = 'center center',
+  playbackRate = 1,
   windowTitle = 'REAL SCREEN RECORDING',
-  accent = 'cyan',
+  accent = 'yellow',
   notes = [],
 }) => {
   const frame = useCurrentFrame();
@@ -45,86 +59,127 @@ export const BrollStage: React.FC<BrollStageProps> = ({
   const c = resolveAccent(accent);
   const enter = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
 
+  const hasNotes = notes.length > 0;
+  const aspect = mediaAspect && mediaAspect > 0 ? mediaAspect : undefined;
+  const isStacked = hasNotes && Boolean(aspect && aspect >= 2.25);
+  const rightColW = aspect && aspect < 1.2 ? 540 : 480;
+  const usableW = 1768;
+
+  const vp = isStacked
+    ? fitBoxToAspect(1520, 448 - TITLEBAR_H, aspect)
+    : fitBoxToAspect(
+        hasNotes ? usableW - rightColW - 32 : 1480,
+        652 - TITLEBAR_H,
+        aspect,
+      );
+  const winW = vp.width;
+  const winH = vp.height + TITLEBAR_H;
+
   return (
     <AbsoluteFill>
-      <DarkStudioBg accent={c} secondaryAccent={COLORS.emerald} watermarkText="REAL PROOF  ·  LIVE DEMO" />
+      <DarkStudioBg accent={c} secondaryAccent={COLORS.emerald} watermarkText={watermark} />
 
       <div
         style={{
           position: 'absolute',
-          inset: '54px 84px 136px 84px',
+          inset: '78px 76px 168px 76px',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 16,
         }}
       >
-        <div style={{ opacity: enter }}>
+        <div style={{ opacity: enter, flexShrink: 0 }}>
           <ChapterBadge number={number} kicker={kicker} title={title} accent={c} />
         </div>
 
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: notes.length > 0 ? '1fr 440px' : '1fr',
-            gap: 36,
+            display: 'flex',
+            flexDirection: isStacked ? 'column' : 'row',
             alignItems: 'center',
+            justifyContent: 'center',
+            gap: isStacked ? 20 : 32,
+            width: '100%',
             flex: 1,
-            marginTop: 24,
-            perspective: 1400,
           }}
         >
-          {/* Real Screen / Video Window */}
+          {/* Exact-Aspect Bright Tactile Window (zero black bars & zero cropping) */}
           <GlassCard
-            accentBorder={`${c}66`}
-            glow
+            variant="light"
             style={{
-              height: 610,
+              width: winW,
+              height: winH,
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
               opacity: enter,
-              transform: `translateY(${interpolate(enter, [0, 1], [32, 0])}px) rotateY(${notes.length > 0 ? 3 : 0}deg)`,
+              transform: `translateY(${interpolate(enter, [0, 1], [28, 0])}px) rotate(-0.55deg)`,
             }}
           >
             <div
               style={{
-                padding: '13px 20px',
-                background: 'rgba(255,255,255,0.04)',
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                height: TITLEBAR_H,
+                flexShrink: 0,
+                padding: '0 18px',
+                background: '#F3F4F6',
+                borderBottom: '1px solid #E5E7EB',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 7 }}>
                 <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FF5F57' }} />
                 <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FEBC2E' }} />
                 <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#28C840' }} />
               </div>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: COLORS.textSecondary }}>
+              <span style={{ fontFamily: FONT_SANS, fontSize: 15, fontWeight: 800, color: COLORS.textDark }}>
                 {windowTitle}
               </span>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 12, color: COLORS.emerald }}>● LIVE</span>
+              <span style={{ fontFamily: FONT_MONO, fontSize: 12, fontWeight: 800, color: '#059669' }}>
+                ● LIVE
+              </span>
             </div>
 
-            <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#000' }}>
+            <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#111318' }}>
               {mediaType === 'video' ? (
                 <OffthreadVideo
                   src={staticFile(mediaSrc)}
+                  playbackRate={playbackRate}
                   muted
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  style={{ width: '100%', height: '100%', objectFit: fit, objectPosition }}
                 />
               ) : (
                 <Img
                   src={staticFile(mediaSrc)}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  style={{ width: '100%', height: '100%', objectFit: fit, objectPosition }}
                 />
               )}
             </div>
           </GlassCard>
 
-          {/* Optional Side Callout Notes */}
-          {notes.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Optional Tactile Side Callout Notes */}
+          {hasNotes && (
+            <div
+              style={
+                isStacked
+                  ? {
+                      width: Math.min(usableW, Math.max(winW, 1140)),
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${notes.length}, 1fr)`,
+                      gap: 18,
+                    }
+                  : {
+                      width: rightColW,
+                      flexShrink: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 18,
+                    }
+              }
+            >
               {notes.map((n, idx) => {
                 const active = frame >= n.at;
                 const s = spring({
@@ -132,24 +187,55 @@ export const BrollStage: React.FC<BrollStageProps> = ({
                   fps,
                   config: { damping: 16, stiffness: 150 },
                 });
+                const isFirst = idx === 0;
                 return (
                   <GlassCard
                     key={n.label}
-                    accentBorder={active ? `${c}70` : 'rgba(255,255,255,0.08)'}
-                    glow={active}
+                    variant={isFirst ? 'yellow' : 'light'}
                     style={{
                       padding: '22px 24px',
-                      opacity: active ? s : 0.25,
-                      transform: active ? `translateX(${interpolate(s, [0, 1], [24, 0])}px)` : 'none',
+                      opacity: active ? Math.max(0.22, s) : 0.22,
+                      transform: active
+                        ? `translateX(${interpolate(s, [0, 1], [24, 0])}px) rotate(${idx % 2 === 0 ? 0.8 : -0.7}deg)`
+                        : 'none',
                     }}
                   >
-                    <div style={{ fontFamily: FONT_MONO, fontSize: 12, fontWeight: 800, color: c, letterSpacing: '0.14em' }}>
+                    <div
+                      style={{
+                        display: 'inline-block',
+                        padding: '3px 10px',
+                        borderRadius: 6,
+                        background: isFirst ? 'rgba(20,22,27,0.12)' : '#FEF08A',
+                        fontFamily: FONT_MONO,
+                        fontSize: 12,
+                        fontWeight: 900,
+                        color: COLORS.textDark,
+                        letterSpacing: '0.1em',
+                      }}
+                    >
                       STEP 0{idx + 1}
                     </div>
-                    <div style={{ fontFamily: FONT_SANS, fontSize: 22, fontWeight: 800, color: COLORS.textPrimary, marginTop: 4 }}>
+                    <div
+                      style={{
+                        fontFamily: FONT_SANS,
+                        fontSize: 24,
+                        fontWeight: 900,
+                        color: COLORS.textDark,
+                        marginTop: 8,
+                      }}
+                    >
                       {n.label}
                     </div>
-                    <div style={{ fontFamily: FONT_SANS, fontSize: 16, color: COLORS.textSecondary, marginTop: 4 }}>
+                    <div
+                      style={{
+                        fontFamily: FONT_SANS,
+                        fontSize: 17,
+                        fontWeight: 600,
+                        lineHeight: 1.5,
+                        color: 'rgba(20, 22, 27, 0.78)',
+                        marginTop: 6,
+                      }}
+                    >
                       {n.sub}
                     </div>
                   </GlassCard>

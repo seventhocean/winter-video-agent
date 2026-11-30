@@ -12,6 +12,7 @@ import {
 import {
   COLORS,
   DarkStudioBg,
+  fitBoxToAspect,
   FONT_MONO,
   FONT_SANS,
   GlassCard,
@@ -23,6 +24,8 @@ export interface ComparePaneSpec {
   title: string;
   src: string;
   mediaType?: 'image' | 'video';
+  /** Natural media width/height ratio (auto-injected by tools/cli.py). */
+  mediaAspect?: number;
   accent?: string;
   fit?: 'cover' | 'contain';
   objectPosition?: string;
@@ -47,6 +50,8 @@ export interface BeforeAfterSplitProps {
   };
 }
 
+const TITLEBAR_H = 44;
+
 export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
   title,
   watermark = 'WINTER  ORIGINAL',
@@ -70,42 +75,77 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
   const rightAccent = resolveAccent(right.accent || 'cyan');
   const leftAccent = resolveAccent(left.accent || 'coral');
 
-  const renderMedia = (pane: ComparePaneSpec) => {
+  // Exact-aspect sizing for each pane: zero pillarbox, zero letterbox, zero silent cropping
+  const maxPaneW = 810;
+  const maxWinH = copyBanner ? 556 : 644;
+
+  const computePaneDims = (pane: ComparePaneSpec) => {
+    const pad = pane.lightSurface ? 14 : 0;
+    const vp = fitBoxToAspect(
+      maxPaneW - pad * 2,
+      maxWinH - TITLEBAR_H - pad * 2,
+      pane.mediaAspect,
+    );
+    return {
+      pad,
+      vpW: vp.width,
+      vpH: vp.height,
+      winW: vp.width + pad * 2,
+      winH: vp.height + pad * 2 + TITLEBAR_H,
+    };
+  };
+
+  const leftDims = computePaneDims(left);
+  const rightDims = computePaneDims(right);
+
+  const renderMedia = (pane: ComparePaneSpec, dims: ReturnType<typeof computePaneDims>) => {
     const commonStyle: React.CSSProperties = {
       width: '100%',
       height: '100%',
-      objectFit: pane.fit || 'cover',
+      objectFit: pane.fit || 'contain',
       objectPosition: pane.objectPosition || 'center center',
     };
     return (
       <div
         style={{
           flex: 1,
-          position: 'relative',
-          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           background: pane.lightSurface ? '#FFFFFF' : '#111318',
-          padding: pane.lightSurface ? 14 : 0,
+          padding: dims.pad,
+          overflow: 'hidden',
         }}
       >
-        {pane.mediaType === 'video' ? (
-          <OffthreadVideo src={staticFile(pane.src)} muted style={commonStyle} />
-        ) : (
-          <Img src={staticFile(pane.src)} style={commonStyle} />
-        )}
-        {pane.privacyBlurLeftPct && pane.privacyBlurLeftPct > 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: `${pane.privacyBlurLeftPct}%`,
-              background: 'rgba(20, 22, 28, 0.55)',
-              backdropFilter: 'blur(14px)',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
+        <div
+          style={{
+            position: 'relative',
+            width: dims.vpW,
+            height: dims.vpH,
+            overflow: 'hidden',
+            borderRadius: pane.lightSurface ? 6 : 0,
+          }}
+        >
+          {pane.mediaType === 'video' ? (
+            <OffthreadVideo src={staticFile(pane.src)} muted style={commonStyle} />
+          ) : (
+            <Img src={staticFile(pane.src)} style={commonStyle} />
+          )}
+          {pane.privacyBlurLeftPct && pane.privacyBlurLeftPct > 0 && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: `${pane.privacyBlurLeftPct}%`,
+                background: 'rgba(20, 22, 28, 0.55)',
+                backdropFilter: 'blur(14px)',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+        </div>
       </div>
     );
   };
@@ -117,16 +157,16 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
       <div
         style={{
           position: 'absolute',
-          inset: '84px 78px 158px 78px',
+          inset: '78px 72px 168px 72px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 18,
+          gap: 16,
         }}
       >
         {/* Clean Bright Header Pill */}
-        <div style={{ opacity: leftEnter }}>
+        <div style={{ opacity: leftEnter, flexShrink: 0 }}>
           <GlassCard
             variant="light"
             style={{
@@ -143,39 +183,45 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
           </GlassCard>
         </div>
 
-        {/* Playful Tilted Dual Windows */}
+        {/* Centered Exact-Aspect Dual Windows */}
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 122px 1fr',
-            gap: 14,
+            display: 'flex',
+            flexDirection: 'row',
             alignItems: 'center',
+            justifyContent: 'center',
+            gap: 24,
             width: '100%',
             flex: 1,
           }}
         >
-          {/* LEFT PANE (Bright white chrome header -> crisp & modern!) */}
+          {/* LEFT PANE */}
           <GlassCard
             variant="light"
             style={{
-              height: copyBanner ? 495 : 570,
+              width: leftDims.winW,
+              height: leftDims.winH,
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
-              opacity: leftEnter * (frame >= revealRightAt + 12 ? 0.88 : 1),
-              transform: `translateX(${interpolate(leftEnter, [0, 1], [-44, 0])}px) rotate(-1.1deg)`,
+              opacity: leftEnter * (frame >= revealRightAt + 12 ? 0.9 : 1),
+              transform: `translateX(${interpolate(leftEnter, [0, 1], [-44, 0])}px) rotate(-0.9deg)`,
             }}
           >
             <div
               style={{
-                padding: '12px 18px',
+                height: TITLEBAR_H,
+                flexShrink: 0,
+                padding: '0 16px',
                 background: '#F3F4F6',
                 borderBottom: '1px solid #E5E7EB',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                gap: 10,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FF5F57' }} />
                   <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FEBC2E' }} />
@@ -183,28 +229,41 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
                 </div>
                 <span
                   style={{
-                    padding: '3px 10px',
+                    padding: '3px 9px',
                     borderRadius: 6,
                     background: `${leftAccent}28`,
                     fontFamily: FONT_MONO,
                     fontSize: 12,
                     fontWeight: 900,
                     color: '#991B1B',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {left.badge}
                 </span>
               </div>
-              <span style={{ fontFamily: FONT_SANS, fontSize: 18, fontWeight: 800, color: COLORS.textDark }}>
+              <span
+                style={{
+                  fontFamily: FONT_SANS,
+                  fontSize: 16,
+                  fontWeight: 800,
+                  color: COLORS.textDark,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {left.title}
               </span>
             </div>
-            {renderMedia(left)}
+            {renderMedia(left, leftDims)}
           </GlassCard>
 
           {/* CENTER BRIGHT YELLOW CONNECTOR */}
           <div
             style={{
+              width: 106,
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -216,14 +275,14 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
             <GlassCard
               variant="yellow"
               style={{
-                width: 76,
-                height: 76,
+                width: 74,
+                height: 74,
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontFamily: FONT_MONO,
-                fontSize: 36,
+                fontSize: 34,
                 fontWeight: 900,
                 color: COLORS.textDark,
               }}
@@ -251,27 +310,32 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
             variant="light"
             accentBorder={rightAccent}
             style={{
-              height: copyBanner ? 495 : 570,
+              width: rightDims.winW,
+              height: rightDims.winH,
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
               opacity: frame >= revealRightAt ? rightEnter : 0.16,
               transform:
                 frame >= revealRightAt
-                  ? `translateX(${interpolate(rightEnter, [0, 1], [44, 0])}px) rotate(1.1deg)`
-                  : 'rotate(1.1deg)',
+                  ? `translateX(${interpolate(rightEnter, [0, 1], [44, 0])}px) rotate(0.9deg)`
+                  : 'rotate(0.9deg)',
             }}
           >
             <div
               style={{
-                padding: '12px 18px',
+                height: TITLEBAR_H,
+                flexShrink: 0,
+                padding: '0 16px',
                 background: '#F3F4F6',
                 borderBottom: '1px solid #E5E7EB',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                gap: 10,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FF5F57' }} />
                   <div style={{ width: 11, height: 11, borderRadius: '50%', background: '#FEBC2E' }} />
@@ -279,23 +343,34 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
                 </div>
                 <span
                   style={{
-                    padding: '3px 10px',
+                    padding: '3px 9px',
                     borderRadius: 6,
                     background: COLORS.yellow,
                     fontFamily: FONT_MONO,
                     fontSize: 12,
                     fontWeight: 900,
                     color: COLORS.textDark,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {right.badge}
                 </span>
               </div>
-              <span style={{ fontFamily: FONT_SANS, fontSize: 18, fontWeight: 800, color: COLORS.textDark }}>
+              <span
+                style={{
+                  fontFamily: FONT_SANS,
+                  fontSize: 16,
+                  fontWeight: 800,
+                  color: COLORS.textDark,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {right.title}
               </span>
             </div>
-            {renderMedia(right)}
+            {renderMedia(right, rightDims)}
           </GlassCard>
         </div>
 
@@ -304,13 +379,14 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
           <GlassCard
             variant="yellow"
             style={{
-              padding: '14px 36px',
+              padding: '13px 34px',
               borderRadius: 18,
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 20,
+              gap: 18,
               opacity: rightEnter,
-              transform: `rotate(-0.5deg)`,
+              transform: 'rotate(-0.45deg)',
+              flexShrink: 0,
             }}
           >
             <span style={{ fontFamily: FONT_SANS, fontSize: 19, fontWeight: 800, color: 'rgba(20,22,27,0.78)' }}>
@@ -319,7 +395,7 @@ export const BeforeAfterSplit: React.FC<BeforeAfterSplitProps> = ({
             <span
               style={{
                 fontFamily: FONT_MONO,
-                fontSize: 30,
+                fontSize: 28,
                 fontWeight: 900,
                 color: COLORS.textDark,
                 letterSpacing: '0.02em',
