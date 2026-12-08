@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = REPO_ROOT / "studio"
 SFX_SOURCE_DIR = STUDIO_DIR / "assets" / "sfx"
 BGM_SOURCE_DIR = STUDIO_DIR / "assets" / "bgm"
-SHARED_NODE_MODULES = Path.home() / "Library" / "Caches" / "WinterVideoAgent" / "talkcraft-9141036" / "node_modules"
+REPO_NODE_MODULES = REPO_ROOT / "node_modules"
 
 STANDARD_SFX = [
     "swoosh-quick.mp3",
@@ -182,13 +182,19 @@ def ensure_remotion_workspace(project_dir: Path, print_audit: bool = True) -> Pa
     (work / "public" / "bgm").mkdir(parents=True, exist_ok=True)
 
     nm = work / "node_modules"
+    if nm.is_symlink():
+        try:
+            if nm.resolve() != REPO_NODE_MODULES.resolve():
+                nm.unlink()
+        except FileNotFoundError:
+            nm.unlink()
     if not nm.exists() and not nm.is_symlink():
-        if not SHARED_NODE_MODULES.exists():
+        if not REPO_NODE_MODULES.exists():
             raise RuntimeError(
-                f"Shared Remotion cache not found at {SHARED_NODE_MODULES}. "
-                "Install studio/package.json dependencies there first."
+                f"Root node_modules not found at {REPO_NODE_MODULES}. "
+                f"Run `npm install` inside {REPO_ROOT} first."
             )
-        nm.symlink_to(SHARED_NODE_MODULES)
+        nm.symlink_to(REPO_NODE_MODULES)
 
     src_dir = work / "src"
     for item in ("design-system", "scenes", "audio", "runner"):

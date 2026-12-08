@@ -20,6 +20,12 @@
 
 ## 快速上手（口播 v2.5）
 
+首次拉取仓库或换机时，在根目录安装一次 Remotion 依赖即可（所有外部项目自动软链复用根目录 `node_modules/`）：
+
+```bash
+npm install
+```
+
 所有单期项目均创建在仓库外（例如 `/Users/winter/Movies/WinterVideoAgentProjects/<name>`）：
 
 ```bash

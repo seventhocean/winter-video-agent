@@ -5,7 +5,7 @@
 这是一个以**成片视觉质感**为第一目标的个人视频制作 Agent 仓库（纯自研核心引擎，零 Git 子模块）。
 
 - **工作模式**：Agent 负责理解内容、设计节奏与镜头编排（输出 `timeline.json` 或按需扩展定制场景）；仓库提供高完成度的视觉设计系统（`studio/`）和确定性预处理/渲染工具（`tools/`）。
-- **仓库外置原则**：单期视频的原片、粗剪、抠像 PNG、渲染缓存、预览图和成片一律放在仓库外的独立项目目录（如 `/Users/winter/Movies/WinterVideoAgentProjects/<project>/`），不在本仓库中生成视频文件与 `node_modules`。
+- **仓库外置原则**：单期视频的原片、粗剪、抠像 PNG、渲染缓存、预览图和成片一律放在仓库外的独立项目目录（如 `/Users/winter/Movies/WinterVideoAgentProjects/<project>/`），不把视频文件提交进 Git。Remotion 依赖统一由仓库根目录 `package.json` + `node_modules/` 管理（已加入 `.gitignore`），单期外部项目自动软链复用根目录 `node_modules/`。
 - **外部只读参考库**：高价值上游参考源码已外置至 `/Users/winter/Documents/Project/winter-video-references/`（含 `video-talkcraft`、`video-shotcraft`、`threeui`，登记于 `library/sources.json`）。本仓库主线运行时对外部参考库**零依赖**，仅在扩充新动效、质检思路或 3D Shader 时按需查阅。
 
 ## 视频主流程
@@ -35,5 +35,5 @@
 ## 验证与提交
 
 - 文档变更执行 `git diff --check`。
-- 不把单期项目素材、缓存、抠像 PNG、成片或 `node_modules` 提交到 Git。
+- 不把单期项目素材、缓存、抠像 PNG、成片或 `node_modules/` 提交到 Git。
 - 涉及 `studio/` 或 `tools/` 改动时，至少通过外部项目跑通一次真实预览或渲染并目视检查输出帧。
