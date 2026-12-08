@@ -1,21 +1,22 @@
 ---
 name: winter-video-agent
-description: Winter Video Agent v2.1 制作入口。融合柱子哥电影质感与实战口播工作流（参考图一键调色 + 实测气口粗剪 + 多形态人像叠加 + Apple Silicon Vision 抠像 + 11 大全屏 MG 场景 + 真实 BGM 自动闪避 + SFX 卡点），高效制作 16:9 真人口播、产品宣传和知识讲解视频。
+description: Winter Video Agent v2.5 制作入口。融合电影感编辑风美学与实战口播工作流（参考图一键调色 + 实测气口粗剪 + 多形态人像叠加 + Apple Silicon Vision 抠像 + 17 大内置场景 + 原比例自适应构图审计 + 真实 BGM 自动闪避 + 原生 4K 分块渲染），高效制作 16:9 真人口播视频。
 ---
 
-# Winter Video Agent v2.1 — 导演与制作手册
+# Winter Video Agent v2.5 — 导演与制作手册
 
 ## 主流程选择
 
 | 主流程 | 入口 | 适用场景 |
 | --- | --- | --- |
-| `talking-head`（核心旗舰 v2.1） | `python3 -B tools/cli.py` + `studio/` | 真人口播、科技/AI 科普、工具评测与教程 |
-| `product-promo` | `workflows/product-promo/native.py` + [参考说明](references/product-promo.md) | 产品宣传片、商业镜头演示（ShotCraft） |
-| `knowledge-explainer` | `workflows/knowledge-explainer/` + [参考说明](references/knowledge-explainer.md) | 长视频知识讲解、A/B-roll 叙事 |
+| `talking-head`（核心旗舰 v2.5） | `python3 -B tools/cli.py` + `studio/` | 真人口播、科技/AI 科普、工具评测与教程 |
+| `knowledge-explainer`（兼容模板） | `workflows/knowledge-explainer/` + [参考说明](references/knowledge-explainer.md) | 配合 `Winter-video-workspace` 的长视频知识讲解 |
+
+> 注：前端网页/产品宣传大片路由至 `Winter-third-party-skill/video-shotcraft`；外部高价值参考源码（`video-talkcraft` / `video-shotcraft` / `threeui`）位于 `/Users/winter/Documents/Project/winter-video-references/`（登记在 `library/sources.json`），本引擎运行时对其零依赖。
 
 ---
 
-## 口播 v2.1 核心导演法则
+## 口播 v2.5 核心导演法则
 
 1. **黄金前 30 秒优先法则**：
    - 长口播（>1 分钟）默认先只打磨并交付**开头 30 秒**，把节奏密度、视觉细节与整体调性确认到位后再铺全片，避免全片返工。
@@ -43,7 +44,7 @@ description: Winter Video Agent v2.1 制作入口。融合柱子哥电影质感�
 
 ---
 
-## 口播 v2.1 标准执行流程
+## 口播 v2.5 标准执行流程
 
 ### 1. （可选）实测音频气口粗剪
 对未剪气口的原始口播生片，先运行波形级气口粗剪（保留 ≤0.35s 自然停顿，开口前留 0.15s，说完留 0.2s，按停顿长度分级压缩长停顿，硬切不破坏原声）：

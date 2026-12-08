@@ -12,8 +12,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = REPO_ROOT / "studio"
-SFX_SOURCE_DIR = REPO_ROOT / "video-shotcraft" / "template" / "public" / "audio"
-BGM_SOURCE_DIR = REPO_ROOT / "video-shotcraft" / "assets" / "audio" / "bgm"
+SFX_SOURCE_DIR = STUDIO_DIR / "assets" / "sfx"
+BGM_SOURCE_DIR = STUDIO_DIR / "assets" / "bgm"
 SHARED_NODE_MODULES = Path.home() / "Library" / "Caches" / "WinterVideoAgent" / "talkcraft-9141036" / "node_modules"
 
 STANDARD_SFX = [

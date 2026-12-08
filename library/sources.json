@@ -1,52 +1,39 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "external_reference_root": "/Users/winter/Documents/Project/winter-video-references",
+  "note": "Read-only external reference repos kept outside winter-video-agent. The v2.5 talking-head engine has zero runtime dependency on these repos (audio assets are self-contained under studio/assets/).",
   "sources": [
     {
       "id": "video-talkcraft",
-      "path": "video-talkcraft",
-      "role": "workflow-baseline",
+      "path": "/Users/winter/Documents/Project/winter-video-references/video-talkcraft",
+      "role": "motion-and-qa-reference",
       "workflows": [
         "talking-head"
       ],
       "remote": "git@github.com:Vincentwei1021/video-talkcraft.git",
-      "commit": "ae9c24cade0c7416a6739360a91178a812ff8651",
+      "commit": "57300498a46db6e55a3d824f5555265da1e5c9cd",
       "read_only": true,
-      "status": "upstream-snapshot",
-      "synced_on": "2026-11-18",
-      "unchanged_in_sync": false
+      "status": "external-reference",
+      "synced_on": "2026-11-26"
     },
     {
       "id": "video-shotcraft",
-      "path": "video-shotcraft",
-      "role": "workflow-baseline",
+      "path": "/Users/winter/Documents/Project/winter-video-references/video-shotcraft",
+      "role": "promo-camera-and-audio-reference",
       "workflows": [
-        "product-promo"
+        "product-promo",
+        "talking-head"
       ],
       "remote": "https://github.com/Vincentwei1021/video-shotcraft.git",
-      "commit": "87107512ba09df1555a92ffa76495f115675d62f",
+      "commit": "1152363da5c824b32dba6d8a2ef7f935b677e445",
       "read_only": true,
-      "status": "upstream-snapshot",
-      "synced_on": "2026-11-18",
-      "unchanged_in_sync": false
-    },
-    {
-      "id": "anything2explainer",
-      "path": "anything2explainer",
-      "role": "workflow-baseline",
-      "workflows": [
-        "knowledge-explainer"
-      ],
-      "remote": "git@github.com:Vincentwei1021/anything2explainer.git",
-      "commit": "75370ad75eca66ca5b1064e26622f584ad6f1db2",
-      "read_only": true,
-      "status": "upstream-snapshot",
-      "synced_on": "2026-11-18",
-      "unchanged_in_sync": false
+      "status": "external-reference",
+      "synced_on": "2026-11-26"
     },
     {
       "id": "threeui",
-      "path": "threeui",
-      "role": "component-library",
+      "path": "/Users/winter/Documents/Project/winter-video-references/threeui",
+      "role": "shader-component-reference",
       "workflows": [
         "talking-head",
         "product-promo",
@@ -55,38 +42,8 @@
       "remote": "https://github.com/MengTo/threeui.git",
       "commit": "68802d5428071ada5c20db8094b1649e6bb770ed",
       "read_only": true,
-      "status": "upstream-snapshot",
-      "unchanged_in_sync": true,
-      "synced_on": "2026-11-18"
-    },
-    {
-      "id": "awesome-opus5-5-videos",
-      "path": "awesome-opus5-5-videos",
-      "role": "visual-reference-library",
-      "workflows": [
-        "talking-head",
-        "product-promo",
-        "knowledge-explainer"
-      ],
-      "remote": "https://github.com/yihui-dev/awesome-opus5-5-videos.git",
-      "commit": "92aee2f586ac0715cb3cbcb6384834f98a33383d",
-      "read_only": true,
-      "status": "upstream-snapshot",
-      "synced_on": "2026-11-18",
-      "index": "data/videos.json",
-      "prompt_directory": "prompts",
-      "entry_count": 703,
-      "provides": [
-        "prompts",
-        "case-links",
-        "remote-preview-links"
-      ],
-      "does_not_provide": [
-        "local-video-files",
-        "ready-to-run-components",
-        "production-workflow"
-      ],
-      "unchanged_in_sync": true
+      "status": "external-reference",
+      "synced_on": "2026-11-26"
     }
   ]
 }
