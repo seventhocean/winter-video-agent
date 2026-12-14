@@ -1,22 +1,22 @@
 ---
 name: winter-video-agent
-description: Winter Video Agent v2.5 制作入口。融合电影感编辑风美学与实战口播工作流（参考图一键调色 + 实测气口粗剪 + 多形态人像叠加 + Apple Silicon Vision 抠像 + 17 大内置场景 + 原比例自适应构图审计 + 真实 BGM 自动闪避 + 原生 4K 分块渲染），高效制作 16:9 真人口播视频。
+description: Winter Video Agent v2.5.1 制作入口。融合电影感编辑风美学与实战口播工作流（参考图一键调色 + 实测气口粗剪 + 多形态人像叠加 + Apple Silicon Vision 抠像 + 17 大内置场景 + 原比例自适应构图审计 + 真实 BGM 自动闪避 + 原生 4K 分块渲染），高效制作 16:9 真人口播视频。
 ---
 
-# Winter Video Agent v2.5 — 导演与制作手册
+# Winter Video Agent v2.5.1 — 导演与制作手册
 
 ## 主流程选择
 
 | 主流程 | 入口 | 适用场景 |
 | --- | --- | --- |
-| `talking-head`（核心旗舰 v2.5） | `python3 -B tools/cli.py` + `studio/` | 真人口播、科技/AI 科普、工具评测与教程 |
+| `talking-head`（核心旗舰 v2.5.1） | `python3 -B tools/cli.py` + `studio/` | 真人口播、科技/AI 科普、工具评测与教程 |
 | `knowledge-explainer`（兼容模板） | `workflows/knowledge-explainer/` + [参考说明](references/knowledge-explainer.md) | 配合 `Winter-video-workspace` 的长视频知识讲解 |
 
 > 注：前端网页/产品宣传大片路由至 `Winter-third-party-skill/video-shotcraft`；外部高价值参考源码（`video-talkcraft` / `video-shotcraft` / `threeui`）位于 `/Users/winter/Documents/Project/winter-video-references/`（登记在 `library/sources.json`），本引擎运行时对其零依赖。
 
 ---
 
-## 口播 v2.5 核心导演法则
+## 口播 v2.5.1 核心导演法则
 
 1. **黄金前 30 秒优先法则**：
    - 长口播（>1 分钟）默认先只打磨并交付**开头 30 秒**，把节奏密度、视觉细节与整体调性确认到位后再铺全片，避免全片返工。
@@ -44,7 +44,7 @@ description: Winter Video Agent v2.5 制作入口。融合电影感编辑风美�
 
 ---
 
-## 口播 v2.5 标准执行流程
+## 口播 v2.5.1 标准执行流程
 
 ### 1. （可选）实测音频气口粗剪
 对未剪气口的原始口播生片，先运行波形级气口粗剪（保留 ≤0.35s 自然停顿，开口前留 0.15s，说完留 0.2s，按停顿长度分级压缩长停顿，硬切不破坏原声）：
@@ -93,8 +93,12 @@ python3 -B tools/cli.py matte <project> --id <seg_id> --start <sec> --duration <
 python3 -B tools/cli.py audit <project>
 python3 -B tools/cli.py preview <project> --frame <N>
 # 1080p 快速出片，或加 --4k --chunk-frames 2500 导出真 4K 超清成片（自动断点续跑）
-python3 -B tools/cli.py render <project> [--4k --chunk-frames 2500]
+python3 -B tools/cli.py render <project> [--4k --chunk-frames 2500] [--force]
 ```
+素材检查出现 `ERROR` 时先修复对应文件或时间轴字段，构图 `WARN` 需目视复核。音效名称以 [预设表](../../studio/audio/presets.json) 为准，旧版文件名简写会自动转换，重导旧片时复听音效。
+
+分块中断后用同一命令续跑。时间轴、素材、场景代码或输出参数变化时会自动重渲全部分块，输入相同时只补缺失或损坏的分块。需要强制重渲才加 `--force`。有声项目每次均在画面分块完成后进行整轨混音。
+
 渲染前必须先过 `audit` 排查裁切风险与右侧留白，并用 `preview` 目视复核带图关键帧；渲染自动生成 `out/final-contact-sheet.jpg`（4×3 全片扫片）与 `out/final-mobile-480w.jpg`（手机竖屏 480 宽读字检查图）。交付前必须目视检查这两张图（重点核对图片是否完整无裁切、窗口内是否零黑边、画面无大片无效留白）。
 
 ### 6. 时间码精准反馈迭代（省 Token）

@@ -85,8 +85,9 @@ export const KineticTalkingHead: React.FC<KineticTalkingHeadProps> = ({
               : 1;
           const floatY = Math.sin((local + idx * 17) * 0.085) * 4.5;
           const tilt = (isLeft ? -1 : 1) * (idx % 2 === 0 ? 1.3 : -0.9);
-          const isDanger = item.variant === 'danger';
-          const cardVariant = isDanger ? 'dark' : item.variant || 'light';
+          const variant = item.variant ?? 'light';
+          const isDanger = variant === 'danger';
+          const cardVariant = isDanger ? 'dark' : variant;
 
           return (
             <div

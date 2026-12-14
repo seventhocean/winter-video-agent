@@ -86,6 +86,7 @@ export interface TimelineConfig {
   height: number;
   durationInFrames: number;
   sourceVideo?: string;
+  sourceHasAudio?: boolean;
   bgm?: TimelineBgm | null;
   chapterBar?: { items: ChapterBarItem[]; accent?: string } | null;
   cameraCues?: CameraCue[];
@@ -174,35 +175,15 @@ function isBaseVideoOccluded(frame: number, segments: TimelineSegment[]): boolea
   return false;
 }
 
-export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ timeline }) => {
-  const frame = useCurrentFrame();
-  const baseOccluded = isBaseVideoOccluded(frame, timeline.segments);
-  // Smooth continuous organic breathing (zero abrupt periodic jump!) + optional director punch-in cues
-  const organicBreath = 1.0 + (1 - Math.cos((frame * Math.PI) / 150)) * 0.015;
-  let punchScale = 1.0;
-  for (const cue of timeline.cameraCues || []) {
-    if (frame >= cue.from && frame < cue.to) {
-      const rampIn = interpolate(frame, [cue.from, cue.from + 14], [1.0, cue.scale], {
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      });
-      const rampOut = interpolate(frame, [cue.to - 12, cue.to], [cue.scale, 1.0], {
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      });
-      punchScale = Math.min(rampIn, rampOut);
-      break;
-    }
-  }
-  const subtleScale = organicBreath * punchScale;
-
+// The audio-only composition shares the exact same mix without mounting visual scenes.
+export const WinterStudioAudio: React.FC<{ timeline: TimelineConfig }> = ({ timeline }) => {
   const bgm = timeline.bgm;
   const totalFrames = Math.max(1, timeline.durationInFrames || 300);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+    <>
       {/* Continuous Master Audio (optional so pure-MG pre-production previews also work) */}
-      {timeline.sourceVideo && (
+      {timeline.sourceVideo && timeline.sourceHasAudio !== false && (
         <Audio src={staticFile(timeline.sourceVideo)} volume={1.0} />
       )}
 
@@ -230,6 +211,46 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
           }}
         />
       )}
+
+      {/* Crisp SFX Track */}
+      {timeline.sfx.map((cue, idx) => {
+        const spec = SFX_FILES[cue.preset];
+        if (!spec) return null;
+        return (
+          <Sequence key={`sfx-${idx}`} from={cue.from} durationInFrames={spec.duration}>
+            <Audio src={staticFile(spec.file)} volume={cue.volume ?? spec.defaultVolume} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
+
+export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ timeline }) => {
+  const frame = useCurrentFrame();
+  const baseOccluded = isBaseVideoOccluded(frame, timeline.segments);
+  // Smooth continuous organic breathing (zero abrupt periodic jump!) + optional director punch-in cues
+  const organicBreath = 1.0 + (1 - Math.cos((frame * Math.PI) / 150)) * 0.015;
+  let punchScale = 1.0;
+  for (const cue of timeline.cameraCues || []) {
+    if (frame >= cue.from && frame < cue.to) {
+      const rampIn = interpolate(frame, [cue.from, cue.from + 14], [1.0, cue.scale], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+      const rampOut = interpolate(frame, [cue.to - 12, cue.to], [cue.scale, 1.0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+      punchScale = Math.min(rampIn, rampOut);
+      break;
+    }
+  }
+  const subtleScale = organicBreath * punchScale;
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <WinterStudioAudio timeline={timeline} />
 
       {/* Clean Talking Head Base Layer (skipped when 100% occluded by full-screen opaque MG to cut render time ~2x) */}
       {timeline.sourceVideo && !baseOccluded && (
@@ -278,17 +299,6 @@ export const WinterStudioVideo: React.FC<{ timeline: TimelineConfig }> = ({ time
         cues={timeline.subtitles}
         highlights={timeline.subtitleHighlights || []}
       />
-
-      {/* Crisp SFX Track */}
-      {timeline.sfx.map((cue, idx) => {
-        const spec = SFX_FILES[cue.preset];
-        if (!spec) return null;
-        return (
-          <Sequence key={`sfx-${idx}`} from={cue.from} durationInFrames={spec.duration}>
-            <Audio src={staticFile(spec.file)} volume={cue.volume ?? spec.defaultVolume} />
-          </Sequence>
-        );
-      })}
     </AbsoluteFill>
   );
 };

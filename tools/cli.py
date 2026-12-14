@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Winter Video Agent v2.5 — streamlined CLI for external talking-head projects."""
+"""Winter Video Agent v2.5.1 — streamlined CLI for external talking-head projects."""
 import argparse
 import copy
+import filecmp
 import json
+import re
 import shutil
 import subprocess
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
+
+if __package__:
+    from .chunk_render import render_chunked
+else:
+    from chunk_render import render_chunked
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STUDIO_DIR = REPO_ROOT / "studio"
@@ -16,17 +22,9 @@ SFX_SOURCE_DIR = STUDIO_DIR / "assets" / "sfx"
 BGM_SOURCE_DIR = STUDIO_DIR / "assets" / "bgm"
 REPO_NODE_MODULES = REPO_ROOT / "node_modules"
 
-STANDARD_SFX = [
-    "swoosh-quick.mp3",
-    "whoosh-fast.mp3",
-    "pop.mp3",
-    "transition-snap.mp3",
-    "transition-soft.mp3",
-    "click-camera.mp3",
-    "sparkle.mp3",
-    "impact-cine.mp3",
-    "keyboard.mp3",
-]
+SFX_PRESETS = json.loads((STUDIO_DIR / "audio" / "presets.json").read_text(encoding="utf-8"))
+SFX_ALIASES = {Path(spec["file"]).stem: key for key, spec in SFX_PRESETS.items()}
+STANDARD_SFX = [Path(spec["file"]).name for spec in SFX_PRESETS.values()]
 
 BGM_PRESETS = {
     "tech-house": "bgm-tech-house.mp3",
@@ -46,7 +44,7 @@ def probe_video(path: Path) -> dict:
         [
             "ffprobe", "-v", "error",
             "-select_streams", "v:0",
-            "-show_entries", "stream=width,height,r_frame_rate:format=duration",
+            "-show_entries", "stream=width,height,r_frame_rate,duration:format=duration",
             "-of", "json",
             str(path),
         ],
@@ -59,122 +57,200 @@ def probe_video(path: Path) -> dict:
         "width": int(stream["width"]),
         "height": int(stream["height"]),
         "fps": round(num / den, 3),
-        "duration": float(data["format"]["duration"]),
+        "duration": float(stream.get("duration", data["format"]["duration"])),
     }
 
 
-def probe_media_dimensions(path: Path, cache: dict[str, tuple[int, int] | None]) -> tuple[int, int] | None:
-    key = str(path)
-    if key in cache:
-        return cache[key]
-    if not path.exists():
-        cache[key] = None
-        return None
+def svg_dimensions(path: Path) -> tuple[float, float] | None:
+    """Read the intrinsic size of an SVG, which ffprobe cannot decode."""
     try:
-        out = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error",
-                "-select_streams", "v:0",
-                "-show_entries", "stream=width,height",
-                "-of", "json",
-                str(path),
-            ],
-            text=True,
-        )
-        streams = json.loads(out).get("streams", [])
-        if not streams:
-            cache[key] = None
-            return None
-        w, h = int(streams[0]["width"]), int(streams[0]["height"])
-        res = (w, h) if w > 0 and h > 0 else None
-        cache[key] = res
-        return res
-    except Exception:
-        cache[key] = None
+        head = path.read_text(encoding="utf-8", errors="ignore")[:4096]
+    except OSError:
         return None
+    tag = re.search(r"<svg\b[^>]*>", head, re.S)
+    if not tag:
+        return None
+    attrs = dict(re.findall(r"([\w:-]+)\s*=\s*[\"']([^\"']*)[\"']", tag.group(0)))
+    view_box = re.split(r"[\s,]+", attrs.get("viewBox", "").strip())
+    if len(view_box) == 4:
+        try:
+            w, h = float(view_box[2]), float(view_box[3])
+            if w > 0 and h > 0:
+                return w, h
+        except ValueError:
+            pass
+    try:
+        w, h = (float(re.match(r"[\d.]+", attrs[k]).group(0)) for k in ("width", "height"))
+        return (w, h) if w > 0 and h > 0 else None
+    except (KeyError, AttributeError, ValueError):
+        return None
+
+
+def probe_streams(path: Path) -> dict:
+    """Read stream metadata once per referenced file, including silent source videos."""
+    if not path.is_file():
+        return {}
+    if path.suffix.lower() == ".svg":
+        dims = svg_dimensions(path)
+        return {"video": dims} if dims else {}
+    result = subprocess.run([
+        "ffprobe", "-v", "error", "-show_entries",
+        "stream=codec_type,width,height,sample_rate:stream_disposition=attached_pic",
+        "-of", "json", str(path),
+    ], capture_output=True, text=True)
+    if result.returncode:
+        return {}
+    info = {}
+    for stream in json.loads(result.stdout).get("streams", []):
+        if stream.get("disposition", {}).get("attached_pic"):
+            continue
+        if stream.get("codec_type") == "video" and stream.get("width") and stream.get("height"):
+            info.setdefault("video", (stream["width"], stream["height"]))
+        if stream.get("codec_type") == "audio" and int(stream.get("sample_rate", 0)) > 0:
+            info["audio"] = True
+    return info
+
+
+def valid_matte_frame(path: Path) -> bool:
+    # Check both ends to catch empty or truncated PNGs without decoding an entire sequence.
+    try:
+        with path.open("rb") as src:
+            if src.read(8) != b"\x89PNG\r\n\x1a\n":
+                return False
+            src.seek(-12, 2)
+            return src.read(12) == b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    except OSError:
+        return False
 
 
 def enrich_and_audit_timeline(timeline: dict, public_dir: Path) -> tuple[dict, list[dict]]:
-    """Auto-inject exact mediaAspect ratios from local assets and audit layout quality."""
+    """Validate referenced assets and normalize only the generated Remotion timeline."""
+    if not isinstance(timeline, dict):
+        raise ValueError("timeline.json must contain an object")
     enriched = copy.deepcopy(timeline)
-    cache: dict[str, tuple[int, int] | None] = {}
-    warnings: list[dict] = []
+    cache = {}
+    warnings = []
 
-    for idx, seg in enumerate(enriched.get("segments", [])):
+    def issue(code, where, message, level="ERROR"):
+        warnings.append({"level": level, "code": code, "where": where, "msg": message})
+
+    def require(src, kind, where):
+        if not isinstance(src, str) or not src.strip() or ".." in Path(src).parts:
+            issue("MISSING_MEDIA", where, f"Expected a local {kind} path, got {src!r}")
+            return {}
+        path = public_dir / src.lstrip("/")
+        # Remotion's file server returns 404 for a linked file even if ffprobe can read it.
+        if path.is_symlink():
+            issue("LINKED_MEDIA", where, f"Copy the file into public instead of linking it: {src}")
+            return {}
+        if path not in cache:
+            cache[path] = probe_streams(path)
+        if kind not in cache[path]:
+            issue("MISSING_MEDIA", where, f"Missing or unreadable {kind}: {src}")
+        return cache[path]
+
+    def media(props, field, where, aspect_field="mediaAspect"):
+        src = props.get(field)
+        dims = require(src, "video", where + "." + field).get("video")
+        if not dims:
+            return None
+        aspect = round(dims[0] / dims[1], 4)
+        if not props.get(aspect_field):
+            props[aspect_field] = aspect
+        if props.get("fit") == "cover":
+            issue("CROPPING_RISK", where,
+                  f"{src} ({dims[0]}x{dims[1]}) uses fit='cover'. Prefer fit='contain' to keep edges visible.", "WARN")
+        return aspect
+
+    for field in ("segments", "subtitles", "sfx"):
+        if not isinstance(enriched.setdefault(field, []), list):
+            raise ValueError(f"timeline.{field} must be an array")
+    for field, default in (("durationInFrames", 300), ("width", 1920), ("height", 1080), ("fps", 30)):
+        value = enriched.setdefault(field, default)
+        if type(value) not in (int, float) or value <= 0 or (field != "fps" and type(value) != int):
+            raise ValueError(f"Invalid timeline.{field}: {value!r}")
+
+    source = enriched.get("sourceVideo")
+    if source is not None:
+        streams = require(source, "video", "sourceVideo")
+        enriched["sourceHasAudio"] = bool(streams.get("audio"))
+    else:
+        enriched.pop("sourceHasAudio", None)
+    bgm = enriched.get("bgm")
+    if bgm is not None:
+        require(bgm.get("src") if isinstance(bgm, dict) else None, "audio", "bgm.src")
+
+    checked_sfx = set()
+    for idx, cue in enumerate(enriched["sfx"]):
+        preset = cue.get("preset") if isinstance(cue, dict) else None
+        key = SFX_ALIASES.get(preset, preset) if isinstance(preset, str) else None
+        if key not in SFX_PRESETS:
+            issue("UNKNOWN_SFX", f"sfx#{idx}", f"Unknown preset: {preset!r}")
+            continue
+        cue["preset"] = key
+        if key not in checked_sfx:
+            require(SFX_PRESETS[key]["file"], "audio", f"sfx#{idx} ({key})")
+            checked_sfx.add(key)
+
+    for idx, seg in enumerate(enriched["segments"]):
+        if not isinstance(seg, dict) or not isinstance(seg.get("props", {}), dict):
+            issue("INVALID_SEGMENT", f"seg#{idx}", "Expected an object with scene props")
+            continue
         stype = seg.get("type", "")
-        props = seg.get("props") or {}
-        seg_from = seg.get("from", 0)
-        tag = f"seg#{idx} ({stype} @f{seg_from})"
-
+        props = seg.setdefault("props", {})
+        tag = f"seg#{idx} ({stype} @f{seg.get('from', 0)})"
         if stype in ("annotated-zoom-stage", "broll-stage"):
-            src = props.get("mediaSrc")
-            if src:
-                dims = probe_media_dimensions(public_dir / src, cache)
-                if dims is None:
-                    warnings.append({"level": "ERROR", "code": "MISSING_MEDIA", "where": tag, "msg": f"Missing mediaSrc: {src}"})
-                else:
-                    aspect = round(dims[0] / dims[1], 4)
-                    if not props.get("mediaAspect"):
-                        props["mediaAspect"] = aspect
-                    if props.get("fit") == "cover":
-                        warnings.append({
-                            "level": "WARN",
-                            "code": "CROPPING_RISK",
-                            "where": tag,
-                            "msg": f"{src} ({dims[0]}x{dims[1]}, ratio={aspect:.2f}) uses fit='cover'; prefer fit='contain' so exact-aspect window shows 100% without cropping edges.",
-                        })
-                    if stype == "annotated-zoom-stage":
-                        side_notes = props.get("sideNotes") or []
-                        has_scale = bool(props.get("scaleMeter"))
-                        if aspect < 1.25 and not has_scale and len(side_notes) <= 1:
-                            warnings.append({
-                                "level": "WARN",
-                                "code": "SPARSE_SIDE_NOTES",
-                                "where": tag,
-                                "msg": f"Portrait/square media {src} (ratio={aspect:.2f}) has only {len(side_notes)} sideNote(s); add 2-3 structured sideNotes to avoid excessive empty canvas.",
-                            })
-                        for c_idx, box in enumerate(props.get("callouts") or []):
-                            x, y, w, h = box.get("x", 0), box.get("y", 0), box.get("w", 0), box.get("h", 0)
-                            if x < 0 or y < 0 or x + w > 101 or y + h > 101:
-                                warnings.append({
-                                    "level": "WARN",
-                                    "code": "CALLOUT_OUT_OF_BOUNDS",
-                                    "where": f"{tag} callout#{c_idx}",
-                                    "msg": f"Callout '{box.get('label', '')}' ({x},{y},{w},{h}) exceeds 0..100% image bounds.",
-                                })
-
+            aspect = media(props, "mediaSrc", tag)
+            if stype == "annotated-zoom-stage" and aspect:
+                notes = props.get("sideNotes") or []
+                if aspect < 1.25 and not props.get("scaleMeter") and len(notes) <= 1:
+                    issue("SPARSE_SIDE_NOTES", tag,
+                          f"{props['mediaSrc']} has {len(notes)} sideNote(s). Add 2-3 for portrait/square media.", "WARN")
+                for c_idx, box in enumerate(props.get("callouts") or []):
+                    x, y, w, h = (box.get(k, 0) for k in ("x", "y", "w", "h"))
+                    if x < 0 or y < 0 or x + w > 101 or y + h > 101:
+                        issue("CALLOUT_OUT_OF_BOUNDS", f"{tag} callout#{c_idx}",
+                              f"Callout '{box.get('label', '')}' ({x},{y},{w},{h}) exceeds image bounds.", "WARN")
         elif stype == "before-after-split":
             for side in ("left", "right"):
                 pane = props.get(side)
-                if isinstance(pane, dict) and pane.get("src"):
-                    dims = probe_media_dimensions(public_dir / pane["src"], cache)
-                    if dims is None:
-                        warnings.append({"level": "ERROR", "code": "MISSING_MEDIA", "where": f"{tag}.{side}", "msg": f"Missing {side}.src: {pane['src']}"})
-                    else:
-                        aspect = round(dims[0] / dims[1], 4)
-                        if not pane.get("mediaAspect"):
-                            pane["mediaAspect"] = aspect
-                        if pane.get("fit") == "cover":
-                            warnings.append({
-                                "level": "WARN",
-                                "code": "CROPPING_RISK",
-                                "where": f"{tag}.{side}",
-                                "msg": f"{pane['src']} (ratio={aspect:.2f}) uses fit='cover'; prefer fit='contain' to prevent left/right clipping.",
-                            })
+                media(pane if isinstance(pane, dict) else {}, "src", f"{tag}.{side}")
+        elif stype == "speaker-overlay":
+            if props.get("mode") != "cutout-corner":
+                require(props.get("sourceVideo", source or "assets/source.mp4"), "video", tag + ".sourceVideo")
+            if props.get("rightImage"):
+                media(props, "rightImage", tag, "rightImageAspect")
 
-        elif stype == "speaker-overlay" and props.get("rightImage"):
-            rimg = props["rightImage"]
-            dims = probe_media_dimensions(public_dir / rimg, cache)
-            if dims is None:
-                warnings.append({"level": "ERROR", "code": "MISSING_MEDIA", "where": tag, "msg": f"Missing rightImage: {rimg}"})
-            else:
-                if not props.get("rightImageAspect"):
-                    props["rightImageAspect"] = round(dims[0] / dims[1], 4)
+        if stype == "behind-person-title" or (stype == "speaker-overlay" and props.get("mode") == "cutout-corner"):
+            directory = props.get("matteDir")
+            count = props.get("matteFrames", 180 if stype == "speaker-overlay" else None)
+            duration = seg.get("duration")
+            if (not isinstance(directory, str) or not directory or ".." in Path(directory).parts
+                    or type(count) != int or count <= 0 or type(duration) != int or duration <= 0):
+                issue("INVALID_MATTE", tag, "Check matteDir, matteFrames and duration")
+                continue
+            if stype == "behind-person-title":
+                require(f"{directory}/src.mp4", "video", tag + ".matteDir")
+            # Both scenes clamp the frame index, and a segment may use only part of a matte.
+            for i in range(min(duration, count)):
+                frame_path = f"{directory}/frame_{i:04d}.png"
+                path = public_dir / frame_path.lstrip("/")
+                if path.is_symlink():
+                    issue("LINKED_MEDIA", tag, f"Copy the matte into public instead of linking it: {frame_path}")
+                    break
+                if not valid_matte_frame(path):
+                    issue("MISSING_MATTE", tag, f"Missing or incomplete matte frame: {frame_path}")
+                    break
 
     return enriched, warnings
 
 
-def ensure_remotion_workspace(project_dir: Path, print_audit: bool = True) -> Path:
+def ensure_remotion_workspace(project_dir: Path, prepare_timeline: bool = True) -> Path:
+    if project_dir.resolve().is_relative_to(REPO_ROOT):
+        raise RuntimeError("Project directory must be outside the winter-video-agent repository.")
+    timeline_src = project_dir / "timeline.json"
+    if prepare_timeline and not timeline_src.is_file():
+        raise FileNotFoundError(f"timeline.json not found: {timeline_src}")
     work = project_dir / "work" / "remotion"
     (work / "src").mkdir(parents=True, exist_ok=True)
     (work / "public" / "assets").mkdir(parents=True, exist_ok=True)
@@ -207,17 +283,28 @@ def ensure_remotion_workspace(project_dir: Path, print_audit: bool = True) -> Pa
     shutil.copy2(STUDIO_DIR / "package.json", work / "package.json")
     shutil.copy2(STUDIO_DIR / "tsconfig.json", work / "tsconfig.json")
 
-    timeline_src = project_dir / "timeline.json"
-    if timeline_src.exists():
+    sfx_dst = work / "public" / "sfx"
+    for name in STANDARD_SFX:
+        src = SFX_SOURCE_DIR / name
+        dst = sfx_dst / name
+        # Refresh stale copies so updated repo sounds reach existing projects.
+        if src.is_file() and (dst.is_symlink() or not dst.is_file()
+                              or not filecmp.cmp(src, dst, shallow=False)):
+            dst.unlink(missing_ok=True)
+            shutil.copy2(src, dst)
+
+    if prepare_timeline:
         raw_tl = json.loads(timeline_src.read_text(encoding="utf-8"))
         enriched_tl, warnings = enrich_and_audit_timeline(raw_tl, work / "public")
+        if warnings:
+            print(f"[Timeline Audit] {len(warnings)} issue(s) found:")
+            for w in warnings:
+                print(f"  - [{w['level']}:{w['code']}] {w['where']}: {w['msg']}")
+            if any(w["level"] == "ERROR" for w in warnings):
+                raise RuntimeError("Asset validation failed. Fix the errors above before rendering.")
         (src_dir / "timeline.json").write_text(
             json.dumps(enriched_tl, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        if print_audit and warnings:
-            print(f"[Layout Audit] {len(warnings)} issue(s) found:")
-            for w in warnings:
-                print(f"  - [{w['level']}:{w['code']}] {w['where']}: {w['msg']}")
 
     custom_scenes = project_dir / "custom_scenes"
     custom_dst = src_dir / "custom_scenes"
@@ -225,13 +312,6 @@ def ensure_remotion_workspace(project_dir: Path, print_audit: bool = True) -> Pa
         shutil.rmtree(custom_dst)
     if custom_scenes.exists():
         shutil.copytree(custom_scenes, custom_dst)
-
-    sfx_dst = work / "public" / "sfx"
-    for name in STANDARD_SFX:
-        src = SFX_SOURCE_DIR / name
-        dst = sfx_dst / name
-        if src.exists() and not dst.exists():
-            shutil.copy2(src, dst)
 
     return work
 
@@ -261,7 +341,7 @@ def cmd_init(args: argparse.Namespace) -> int:
 
     project_dir.mkdir(parents=True, exist_ok=True)
     (project_dir / "out").mkdir(exist_ok=True)
-    work = ensure_remotion_workspace(project_dir, print_audit=False)
+    work = ensure_remotion_workspace(project_dir, prepare_timeline=False)
 
     meta = probe_video(source)
     w, h = meta["width"], meta["height"]
@@ -353,7 +433,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             json.dumps(starter, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    print(f"Initialized v2.5 project: {project_dir}")
+    print(f"Initialized v2.5.1 project: {project_dir}")
     print(f"Prepared 16:9 clip: {clip_out} ({target_w}x{target_h}, {clip_meta['duration']:.2f}s, {duration_frames} frames)")
     if color_info:
         print(f"Applied reference color match: {color_info['params']}")
@@ -377,7 +457,7 @@ def cmd_roughcut(args: argparse.Namespace) -> int:
 
 def cmd_matte(args: argparse.Namespace) -> int:
     project_dir = Path(args.project).expanduser().resolve()
-    work = ensure_remotion_workspace(project_dir, print_audit=False)
+    work = ensure_remotion_workspace(project_dir, prepare_timeline=False)
     source_clip = work / "public" / "assets" / "source.mp4"
     if not source_clip.exists():
         raise FileNotFoundError(f"Prepared source clip not found: {source_clip}")
@@ -466,19 +546,18 @@ def cmd_preview(args: argparse.Namespace) -> int:
 
 def generate_qa_sheets(video_path: Path) -> tuple[Path, Path]:
     meta = probe_video(video_path)
-    total_frames = max(12, int(round(meta["duration"] * meta["fps"])))
-    step = max(1, total_frames // 12)
+    total_frames = max(1, int(round(meta["duration"] * meta["fps"])))
     # Use fast input-seeking per frame (works rapidly even on 4K long videos!)
     tmp_dir = video_path.parent / f".qa_tmp_{video_path.stem}"
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    picks = [min(total_frames - 1, i * step + step // 2) for i in range(12)]
+    picks = [int((i + 0.5) * total_frames / 12) for i in range(12)]
     for i, f_idx in enumerate(picks):
         ts = f_idx / meta["fps"]
         run([
-            "ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.3f}", "-i", str(video_path),
+            "ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.6f}", "-i", str(video_path),
             "-vf", "scale=640:-1", "-frames:v", "1", str(tmp_dir / f"c_{i:02d}.jpg"),
         ])
     sheet = video_path.with_name(f"{video_path.stem}-contact-sheet.jpg")
@@ -491,7 +570,7 @@ def generate_qa_sheets(video_path: Path) -> tuple[Path, Path]:
     for i, f_idx in enumerate(mob_picks):
         ts = f_idx / meta["fps"]
         run([
-            "ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.3f}", "-i", str(video_path),
+            "ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.6f}", "-i", str(video_path),
             "-vf", "scale=480:-1", "-frames:v", "1", str(tmp_dir / f"m_{i:02d}.jpg"),
         ])
     mobile_check = video_path.with_name(f"{video_path.stem}-mobile-480w.jpg")
@@ -518,55 +597,11 @@ def cmd_render(args: argparse.Namespace) -> int:
     total_frames = int(tl.get("durationInFrames", 300))
     chunk_frames = args.chunk_frames
 
-    if chunk_frames and chunk_frames > 0 and total_frames > chunk_frames:
-        chunks_dir = project_dir / "work" / f"chunks_{out.stem}"
-        chunks_dir.mkdir(parents=True, exist_ok=True)
-        ranges = []
-        s = 0
-        while s < total_frames:
-            e = min(total_frames - 1, s + chunk_frames - 1)
-            ranges.append((s, e))
-            s = e + 1
-
-        chunk_paths: list[Path] = []
-        for idx, (f_start, f_end) in enumerate(ranges):
-            cp = chunks_dir / f"chunk_{idx:02d}_{f_start}_{f_end}.mp4"
-            chunk_paths.append(cp)
-            if cp.exists() and cp.stat().st_size > 200_000:
-                print(f"[Chunk {idx + 1}/{len(ranges)}] Reusing cached {cp.name}")
-                continue
-            for attempt in range(1, 4):
-                print(f"[Chunk {idx + 1}/{len(ranges)}] Rendering frames {f_start}-{f_end} (scale={scale}, crf={crf}, attempt {attempt}/3)...")
-                t0 = time.time()
-                cmd = [
-                    remotion_bin, "render", "src/index.ts", "WinterStudioVideo", str(cp),
-                    "--codec=h264", f"--crf={crf}",
-                    f"--scale={scale}",
-                    f"--concurrency={args.concurrency}",
-                    f"--frames={f_start}-{f_end}",
-                    "--timeout=180000",
-                ]
-                proc = subprocess.run(cmd, cwd=str(work))
-                if proc.returncode == 0 and cp.exists() and cp.stat().st_size > 200_000:
-                    print(f"[Chunk {idx + 1}/{len(ranges)}] Done in {time.time() - t0:.1f}s ({cp.stat().st_size / 1048576:.1f} MiB)")
-                    break
-                if cp.exists():
-                    cp.unlink()
-                if attempt == 3:
-                    raise RuntimeError(f"Chunk {idx + 1} failed after 3 attempts.")
-                time.sleep(3)
-
-        list_file = chunks_dir / "concat.txt"
-        list_file.write_text("".join(f"file '{p}'\n" for p in chunk_paths), encoding="utf-8")
-        print(f"Concatenating {len(chunk_paths)} chunks -> {out} ...")
-        run([
-            "ffmpeg", "-y", "-v", "error",
-            "-f", "concat", "-safe", "0", "-i", str(list_file),
-            "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-            "-movflags", "+faststart",
-            str(out),
-        ])
+    if 0 < chunk_frames < total_frames:
+        render_chunked(
+            work, out, tl, scale=scale, crf=crf, chunk_frames=chunk_frames,
+            concurrency=args.concurrency, force=args.force,
+        )
     else:
         cmd = [
             remotion_bin,
@@ -605,7 +640,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Winter Video Agent v2.5 CLI")
+    parser = argparse.ArgumentParser(description="Winter Video Agent v2.5.1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Initialize external project and prepare 16:9 clip")
@@ -639,7 +674,7 @@ def main() -> int:
     p_matte.add_argument("--scale", type=int, default=720, help="Output height (720 for full-frame, 1080 for 4K, 540 for corner)")
     p_matte.set_defaults(func=cmd_matte)
 
-    p_audit = sub.add_parser("audit", help="Audit timeline media aspect ratios, cropping risks, and layout balance")
+    p_audit = sub.add_parser("audit", help="Check timeline assets, audio, matte frames and layout")
     p_audit.add_argument("project", help="External project directory path")
     p_audit.set_defaults(func=cmd_audit)
 
@@ -657,6 +692,7 @@ def main() -> int:
     p_ren.add_argument("--4k", dest="uhd_4k", action="store_true", help="Export crisp 3840x2160 4K UHD (--scale=2)")
     p_ren.add_argument("--crf", type=int, default=None, help="H.264 CRF quality (default: 16 for 4K, 18 for 1080p)")
     p_ren.add_argument("--chunk-frames", type=int, default=0, help="Split long renders into resumable N-frame chunks (e.g. 2500)")
+    p_ren.add_argument("--force", action="store_true", help="Ignore cached video chunks and render all frames again")
     p_ren.set_defaults(func=cmd_render)
 
     p_ins = sub.add_parser("inspect", help="Inspect external project state")
@@ -664,7 +700,13 @@ def main() -> int:
     p_ins.set_defaults(func=cmd_inspect)
 
     args = parser.parse_args()
-    return args.func(args)
+    if getattr(args, "chunk_frames", 0) < 0:
+        parser.error("--chunk-frames must be non-negative")
+    try:
+        return args.func(args)
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

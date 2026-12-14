@@ -123,8 +123,9 @@ export const CornerHud: React.FC<CornerHudProps> = ({
             fps,
             config: { damping: 15, stiffness: 160 },
           });
-          const isDanger = item.variant === 'danger';
-          const cardVariant = isDanger ? 'dark' : item.variant || 'light';
+          const variant = item.variant ?? 'light';
+          const isDanger = variant === 'danger';
+          const cardVariant = isDanger ? 'dark' : variant;
           const tilt = (idx % 2 === 0 ? 1 : -1) * 0.8;
           return (
             <div
